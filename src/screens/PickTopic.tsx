@@ -1,0 +1,249 @@
+// Screen 2: pick a topic. Pack library, class code, or new topic.
+// New topic: build exam (cloud) -> probe (device) -> "Pip got N of M wrong. Teach him."
+import { useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { ArrowRight, Cloud, Cpu, Hash, Loader2, Sparkles } from 'lucide-react'
+import { toast } from 'sonner'
+import { useApp } from '@/state'
+import { PACKS } from '@/data/packs'
+import { Button } from '@/components/ui/button'
+import { Card, Eyebrow } from '@/components/ui/card'
+import { Progress } from '@/components/ui/progress'
+import { Pip } from '@/components/Pip'
+import { buildExam } from '@/ai/buildExam'
+import { probe } from '@/ai/probe'
+import { PipAIError } from '@/ai/client'
+import { majorityVote, pickExam, type Question } from '@/ai/scoring'
+import { rcNumber, rcString } from '@/config/remote'
+import { findPackByClassCode, getProbe, savePack, saveProbe } from '@/lib/db'
+import { track } from '@/firebase'
+
+type Phase =
+  | { kind: 'idle' }
+  | { kind: 'building'; topic: string }
+  | { kind: 'probing'; topic: string; done: number; total: number }
+  | { kind: 'ready'; topic: string; packId: string; classCode: string | null; exam: Question[]; wrong: number }
+
+function nanoVersion(): string {
+  const m = navigator.userAgent.match(/Chrome\/(\d+)/)
+  return `chrome-${m?.[1] ?? 'unknown'}`
+}
+
+export function PickTopic() {
+  const { s, d } = useApp()
+  const [topic, setTopic] = useState('')
+  const [code, setCode] = useState('')
+  const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
+  const busy = phase.kind === 'building' || phase.kind === 'probing'
+
+  async function prepare(packId: string, name: string, questions: Question[], classCode: string | null) {
+    const learner = s.learner ?? 'standin'
+    const n = rcNumber('questions_per_exam')
+    try {
+      // Reuse a saved probe for the same device model when we have one.
+      const cached = s.uid && learner === 'device' ? await getProbe(s.uid, packId) : null
+      let exam: Question[]
+      let wrong: number
+      if (cached && cached.nanoModelVersion === nanoVersion()) {
+        const keep = new Set(cached.survivingQuestionIds)
+        exam = pickExam(questions.filter((q) => keep.has(q.id)), n)
+        wrong = exam.length
+      } else {
+        setPhase({ kind: 'probing', topic: name, done: 0, total: questions.length * rcNumber('samples_per_question') })
+        const r = await probe(questions, learner, (done, total) => setPhase({ kind: 'probing', topic: name, done, total }))
+        exam = pickExam(r.survivors, n)
+        wrong = exam.filter((q) => majorityVote(r.samples[q.id] ?? []).answer !== ['A', 'B', 'C', 'D'][q.correct]).length
+        if (s.uid && learner === 'device') {
+          void saveProbe(s.uid, packId, {
+            survivingQuestionIds: r.survivors.map((q) => q.id),
+            nanoModelVersion: nanoVersion(),
+          }).catch(() => undefined)
+        }
+      }
+      if (exam.length < 4) {
+        toast.error('Pip already knows most of this topic. Try something more specific or less common.')
+        setPhase({ kind: 'idle' })
+        return
+      }
+      track('topic_ready', { pack: packId, exam_size: exam.length })
+      setPhase({ kind: 'ready', topic: name, packId, classCode, exam, wrong })
+    } catch (e) {
+      toast.error(e instanceof PipAIError ? e.friendly : 'Something went wrong getting Pip ready.')
+      setPhase({ kind: 'idle' })
+    }
+  }
+
+  async function onNewTopic(e: React.FormEvent) {
+    e.preventDefault()
+    const t = topic.trim()
+    if (t.length < 3) return
+    setPhase({ kind: 'building', topic: t })
+    try {
+      const qs = await buildExam(t)
+      const packId = `${s.uid ?? 'anon'}-${Date.now().toString(36)}`
+      if (s.uid) {
+        void savePack(packId, {
+          topic: t,
+          ownerUid: s.uid,
+          classCode: null,
+          questions: qs,
+          cloudModel: rcString('cloud_model_exam'),
+        }).catch(() => undefined)
+      }
+      await prepare(packId, t, qs, null)
+    } catch (err) {
+      toast.error(err instanceof PipAIError ? err.friendly : 'Could not write the exam. Try again.')
+      setPhase({ kind: 'idle' })
+    }
+  }
+
+  async function onJoin(e: React.FormEvent) {
+    e.preventDefault()
+    const c = code.trim().toUpperCase()
+    if (c.length < 4) return
+    try {
+      const found = await findPackByClassCode(c)
+      if (!found) {
+        toast.error('No class found with that code.')
+        return
+      }
+      await prepare(found.id, found.pack.topic, found.pack.questions, c)
+    } catch {
+      toast.error('Could not join that class. Check the code and your connection.')
+    }
+  }
+
+  function startTeaching() {
+    if (phase.kind !== 'ready') return
+    d({ type: 'pack', packId: phase.packId, topic: phase.topic, classCode: phase.classCode, exam: phase.exam, pretestWrong: phase.wrong })
+    d({ type: 'go', screen: 'teach' })
+  }
+
+  return (
+    <div>
+      <AnimatePresence mode="wait">
+        {phase.kind === 'idle' ? (
+          <motion.div key="pick" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <Eyebrow>Step 1</Eyebrow>
+            <h1 className="mt-2 font-display text-4xl tracking-tight sm:text-5xl">What will you teach Pip?</h1>
+            <p className="mt-3 max-w-xl text-ink-2">
+              Pick a ready pack, join your class, or name any topic. Pip takes a pre-test first, so the exam only
+              covers what Pip does not already know.
+            </p>
+
+            <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {PACKS.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => prepare(p.id, p.topic, p.questions, null)}
+                  disabled={busy}
+                  className="group rounded-[var(--radius-card)] border border-line bg-paper p-5 text-left shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 hover:shadow-[var(--shadow-lift)]"
+                >
+                  <div className="flex items-start justify-between">
+                    <span className="text-3xl" aria-hidden>
+                      {p.emoji}
+                    </span>
+                    <span className="font-mono text-[11px] text-ink-3">{p.questions.length} questions</span>
+                  </div>
+                  <h3 className="mt-4 font-display text-xl">{p.topic}</h3>
+                  <p className="mt-1 text-sm text-ink-2">{p.blurb}</p>
+                  <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-accent">
+                    Teach this <ArrowRight className="size-3.5 transition group-hover:translate-x-0.5" />
+                  </span>
+                </button>
+              ))}
+
+              <Card className="flex flex-col p-5">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="size-4 text-accent" />
+                  <h3 className="font-display text-xl">New topic</h3>
+                </div>
+                <p className="mt-1 text-sm text-ink-2">A cloud model writes a fresh exam with tagged misconceptions.</p>
+                <form onSubmit={onNewTopic} className="mt-auto flex flex-col gap-2 pt-4">
+                  <input
+                    value={topic}
+                    onChange={(e) => setTopic(e.target.value)}
+                    placeholder="e.g. How tides work"
+                    className="h-10 rounded-lg border border-line bg-paper-2/50 px-3 text-sm outline-none placeholder:text-ink-3 focus:border-ink"
+                    maxLength={80}
+                  />
+                  <Button type="submit" disabled={topic.trim().length < 3}>
+                    Build exam <Cloud />
+                  </Button>
+                </form>
+              </Card>
+            </div>
+
+            <form onSubmit={onJoin} className="mt-8 flex max-w-md items-center gap-2">
+              <div className="relative flex-1">
+                <Hash className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" />
+                <input
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  placeholder="Class code"
+                  className="h-10 w-full rounded-full border border-line bg-paper pr-3 pl-9 font-mono text-sm tracking-widest uppercase outline-none placeholder:font-sans placeholder:tracking-normal placeholder:normal-case placeholder:text-ink-3 focus:border-ink"
+                  maxLength={8}
+                />
+              </div>
+              <Button type="submit" variant="outline" disabled={code.trim().length < 4}>
+                Join class
+              </Button>
+            </form>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="prep"
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="mx-auto flex max-w-lg flex-col items-center text-center"
+          >
+            <Pip mood={phase.kind === 'ready' ? 'sad' : 'thinking'} size={170} />
+            {phase.kind === 'building' && (
+              <>
+                <Eyebrow className="mt-6 flex items-center gap-1.5">
+                  <Cloud className="size-3" /> Cloud, ONLY_IN_CLOUD
+                </Eyebrow>
+                <h2 className="mt-2 font-display text-3xl">Writing Pip's exam</h2>
+                <p className="mt-2 text-ink-2">A strong cloud model is writing questions about “{phase.topic}” and tagging common mix-ups.</p>
+                <Loader2 className="mt-6 size-5 animate-spin text-ink-3" />
+              </>
+            )}
+            {phase.kind === 'probing' && (
+              <>
+                <Eyebrow className="mt-6 flex items-center gap-1.5">
+                  {s.learner === 'device' ? <Cpu className="size-3" /> : <Cloud className="size-3" />}
+                  {s.learner === 'device' ? 'On-device, ONLY_ON_DEVICE' : 'Cloud stand-in'}
+                </Eyebrow>
+                <h2 className="mt-2 font-display text-3xl">Pip is taking a pre-test</h2>
+                <p className="mt-2 text-ink-2">
+                  We check what Pip already knows, so the real exam only tests what you teach.
+                </p>
+                <div className="mt-6 w-full">
+                  <Progress value={(phase.done / Math.max(1, phase.total)) * 100} />
+                  <p className="mt-1 text-right font-mono text-[11px] text-ink-3">
+                    {phase.done} / {phase.total} answers
+                  </p>
+                </div>
+              </>
+            )}
+            {phase.kind === 'ready' && (
+              <Card className="mt-6 w-full p-6">
+                <Eyebrow>{phase.topic}</Eyebrow>
+                <h2 className="mt-2 font-display text-4xl">
+                  Pip got <span className="text-accent">{phase.wrong}</span> of {phase.exam.length} wrong.
+                </h2>
+                <p className="mt-2 text-lg text-ink-2">Teach him.</p>
+                <Button size="lg" className="mt-6 w-full" onClick={startTeaching}>
+                  Start teaching <ArrowRight />
+                </Button>
+                <button onClick={() => setPhase({ kind: 'idle' })} className="mt-3 text-sm text-ink-3 hover:text-ink">
+                  Pick another topic
+                </button>
+              </Card>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}

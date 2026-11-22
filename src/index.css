@@ -1,0 +1,119 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: 'Fraunces', ui-serif, Georgia, serif;
+  --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, Menlo, monospace;
+
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-device: var(--device);
+  --color-cloud: var(--cloud);
+  --color-pip: var(--pip);
+  --color-pip-2: var(--pip-2);
+
+  --radius-card: 14px;
+  --shadow-card: 0 1px 0 var(--line), 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-lift: 0 1px 0 var(--line), 0 12px 32px -12px rgb(0 0 0 / 0.18);
+}
+
+:root {
+  --paper: #faf8f3;
+  --paper-2: #f2efe6;
+  --ink: #1d1b16;
+  --ink-2: #57534a;
+  --ink-3: #8b867a;
+  --line: #e4dfd2;
+  --accent: #e5532d;
+  --accent-ink: #ffffff;
+  --accent-soft: #fde6dd;
+  --good: #2f7d4f;
+  --good-soft: #dff0e4;
+  --bad: #c2402a;
+  --bad-soft: #fbe3dd;
+  --device: #2f7d4f;
+  --cloud: #3563c9;
+  --pip: #ffc93c;
+  --pip-2: #f2a516;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --paper: #15140f;
+    --paper-2: #1e1d17;
+    --ink: #f1ede3;
+    --ink-2: #bdb7a8;
+    --ink-3: #847f72;
+    --line: #2e2c24;
+    --accent: #ff6a43;
+    --accent-ink: #1a0e09;
+    --accent-soft: #3a1f16;
+    --good: #5cc785;
+    --good-soft: #17301f;
+    --bad: #ff7a62;
+    --bad-soft: #3a1c16;
+    --device: #5cc785;
+    --cloud: #7fa4ff;
+    color-scheme: dark;
+  }
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Exercise book ruling for the lesson editor */
+.ruled {
+  background-image: linear-gradient(to bottom, transparent calc(2rem - 1px), var(--line) calc(2rem - 1px));
+  background-size: 100% 2rem;
+  line-height: 2rem;
+  background-attachment: local;
+}
+
+.dotgrid {
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+::selection {
+  background: var(--pip);
+  color: #1d1b16;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
