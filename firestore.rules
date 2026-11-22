@@ -1,0 +1,54 @@
+rules_version = '2';
+// Pip security rules. See CLAUDE.md section 7.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+    }
+
+    match /packs/{packId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.topic is string
+        && request.resource.data.topic.size() <= 120
+        && request.resource.data.questions is list
+        && request.resource.data.questions.size() <= 40;
+      allow update, delete: if isOwner(resource.data.ownerUid)
+        && request.resource.data.ownerUid == resource.data.ownerUid;
+    }
+
+    // Doc id is "{uid}_{packId}".
+    match /probes/{probeId} {
+      allow read: if signedIn() && probeId.split('_')[0] == request.auth.uid;
+      allow write: if signedIn() && probeId.split('_')[0] == request.auth.uid
+        && request.resource.data.uid == request.auth.uid;
+    }
+
+    match /attempts/{attemptId} {
+      allow read: if isOwner(resource.data.uid);
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.score is int
+        && request.resource.data.lesson is string
+        && request.resource.data.lesson.size() <= 20000;
+      allow update, delete: if false;
+    }
+
+    // Teachers read totals. Members may write counters for a real class pack, and may
+    // only touch the pack's own misconception tags (max 12 per write).
+    // TODO(P3): rules cannot check "+1 per key" across arbitrary keys. Move increments to a
+    // Cloud Function (stats aggregation) and make this collection read-only for clients.
+    match /classes/{code}/stats/{packId} {
+      function pack() { return get(/databases/$(database)/documents/packs/$(packId)).data; }
+      allow read: if signedIn() && pack().ownerUid == request.auth.uid && pack().classCode == code;
+      allow create, update: if signedIn()
+        && pack().classCode == code
+        && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().size() <= 12;
+      allow delete: if false;
+    }
+  }
+}

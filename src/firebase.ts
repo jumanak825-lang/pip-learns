@@ -1,0 +1,135 @@
+// Firebase bootstrap. One place that wires every Firebase product Pip uses.
+import { initializeApp, type FirebaseApp } from 'firebase/app'
+import { initializeAppCheck, ReCaptchaEnterpriseProvider, type AppCheck } from 'firebase/app-check'
+import { getAI, GoogleAIBackend, type AI } from 'firebase/ai'
+import { getAuth, connectAuthEmulator, signInAnonymously, onAuthStateChanged, type Auth, type User } from 'firebase/auth'
+import {
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  connectFirestoreEmulator,
+  type Firestore,
+} from 'firebase/firestore'
+import { getRemoteConfig, fetchAndActivate, type RemoteConfig } from 'firebase/remote-config'
+import { getAnalytics, isSupported as analyticsSupported, logEvent, type Analytics } from 'firebase/analytics'
+import { getPerformance, trace as perfTrace, type FirebasePerformance } from 'firebase/performance'
+import { REMOTE_DEFAULTS } from './config/remoteDefaults'
+
+const env = import.meta.env
+export const firebaseConfig = {
+  apiKey: env.VITE_FIREBASE_API_KEY as string | undefined,
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined,
+  projectId: env.VITE_FIREBASE_PROJECT_ID as string | undefined,
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET as string | undefined,
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID as string | undefined,
+  appId: env.VITE_FIREBASE_APP_ID as string | undefined,
+  measurementId: env.VITE_FIREBASE_MEASUREMENT_ID as string | undefined,
+}
+
+export const isConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId)
+const isLocalhost = typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname)
+const useEmulators = env.VITE_USE_EMULATORS === 'true'
+
+export interface Services {
+  app: FirebaseApp
+  appCheck: AppCheck | null
+  ai: AI
+  auth: Auth
+  db: Firestore
+  rc: RemoteConfig
+  analytics: Analytics | null
+  perf: FirebasePerformance | null
+}
+
+let services: Services | null = null
+
+export function fb(): Services {
+  if (services) return services
+  if (!isConfigured) throw new Error('Firebase is not configured. Copy .env.example to .env.local.')
+
+  const app = initializeApp(firebaseConfig)
+
+  // App Check. Debug token on localhost only; reCAPTCHA Enterprise in production.
+  let appCheck: AppCheck | null = null
+  if (isLocalhost) {
+    ;(self as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean }).FIREBASE_APPCHECK_DEBUG_TOKEN = true
+  }
+  const siteKey = env.VITE_RECAPTCHA_SITE_KEY as string | undefined
+  if (siteKey) {
+    appCheck = initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider(siteKey),
+      isTokenAutoRefreshEnabled: true,
+    })
+  }
+
+  // AI Logic with limited-use App Check tokens (replay protection).
+  const ai = getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true })
+
+  const auth = getAuth(app)
+  const db = initializeFirestore(app, {
+    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  })
+  if (useEmulators) {
+    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+    connectFirestoreEmulator(db, '127.0.0.1', 8080)
+  }
+
+  const rc = getRemoteConfig(app)
+  rc.settings.minimumFetchIntervalMillis = import.meta.env.DEV ? 60_000 : 3_600_000
+  rc.defaultConfig = REMOTE_DEFAULTS
+
+  let perf: FirebasePerformance | null = null
+  try {
+    perf = getPerformance(app)
+  } catch {
+    perf = null
+  }
+
+  services = { app, appCheck, ai, auth, db, rc, analytics: null, perf }
+
+  void analyticsSupported().then((ok) => {
+    if (ok && services && firebaseConfig.measurementId) services.analytics = getAnalytics(app)
+  })
+  void fetchAndActivate(rc).catch(() => undefined)
+
+  return services
+}
+
+export function ensureSignedIn(): Promise<User> {
+  const { auth } = fb()
+  return new Promise((resolve, reject) => {
+    const off = onAuthStateChanged(auth, (u) => {
+      if (u) {
+        off()
+        resolve(u)
+      }
+    })
+    if (!auth.currentUser) signInAnonymously(auth).catch((e) => {
+      off()
+      reject(e)
+    })
+  })
+}
+
+export function track(name: string, params: Record<string, string | number | boolean> = {}): void {
+  try {
+    const a = services?.analytics
+    if (a) logEvent(a, name, params)
+  } catch {
+    // analytics must never break the app
+  }
+}
+
+/** Wrap async work in a Performance Monitoring custom trace. */
+export async function traced<T>(name: string, fn: () => Promise<T>, attrs: Record<string, string> = {}): Promise<T> {
+  const perf = services?.perf
+  if (!perf) return fn()
+  const t = perfTrace(perf, name)
+  for (const [k, v] of Object.entries(attrs)) t.putAttribute(k, v.slice(0, 100))
+  t.start()
+  try {
+    return await fn()
+  } finally {
+    t.stop()
+  }
+}

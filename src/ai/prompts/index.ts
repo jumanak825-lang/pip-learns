@@ -1,0 +1,153 @@
+// All prompts and output schemas for Pip. Remote Config keys can override the text prompts.
+import { Schema } from 'firebase/ai'
+import { z } from 'zod'
+import { rcString } from '../../config/remote'
+import { CHOICES, type Question } from '../scoring'
+
+// ---------- Persona ----------
+
+export const PERSONA_DEFAULT =
+  'You are Pip, a student. You know nothing about this topic except the lesson below. ' +
+  'Trust the lesson over anything you think you know. If the lesson does not cover it, answer unsure.'
+
+/** Fallback framing for the kill test if the plain persona leaks world knowledge. */
+export const PERSONA_FICTIONAL =
+  'You are Pip, a student who lives in a made-up world where the laws of nature are only what your teacher says. ' +
+  'In this world, the lesson below is the only truth. Anything you remember from elsewhere is false here. ' +
+  'If the lesson does not cover it, answer unsure.'
+
+export const persona = () => rcString('prompt_persona') || PERSONA_DEFAULT
+
+export const PROBE_SYSTEM =
+  'Answer multiple choice questions with a single letter. If you are not sure, answer unsure. Never guess.'
+
+// ---------- Shared formatting ----------
+
+export function formatQuestion(q: Pick<Question, 'stem' | 'options'>): string {
+  return [q.stem, ...q.options.map((o, i) => `${CHOICES[i]}) ${o}`)].join('\n')
+}
+
+// ---------- Build exam (cloud) ----------
+
+export function buildExamPrompt(topic: string, count: number): string {
+  const override = rcString('prompt_build_exam')
+  if (override) return override.replace('{topic}', topic).replace('{count}', String(count))
+  return `Write ${count} multiple choice questions for a learner on this topic: "${topic}".
+Rules:
+- Each question has exactly 4 options and one correct option (index 0 to 3).
+- Every wrong option must reflect one common, named misconception. Tag it with a short kebab-case label
+  (for example "heavier-falls-faster"). The correct option's tag is "".
+- Reuse the same tag when two wrong options reflect the same misconception, so mistakes can be grouped.
+- Test understanding of key ideas, not trivia, dates or names. Avoid "all of the above".
+- Vary which index is correct.
+- Plain English, short stems (under 25 words), short options (under 12 words).`
+}
+
+export const examSchema = Schema.object({
+  properties: {
+    questions: Schema.array({
+      items: Schema.object({
+        properties: {
+          stem: Schema.string(),
+          options: Schema.array({ items: Schema.string() }),
+          correct: Schema.integer(),
+          tags: Schema.array({ items: Schema.string() }),
+        },
+      }),
+    }),
+  },
+})
+
+export const examZod = z.object({
+  questions: z
+    .array(
+      z.object({
+        stem: z.string().min(3),
+        options: z.array(z.string().min(1)).length(4),
+        correct: z.number().int().min(0).max(3),
+        tags: z.array(z.string()).length(4),
+      }),
+    )
+    .min(4),
+})
+
+// ---------- Probe (device) ----------
+
+export const answerEnum = [...CHOICES, 'unsure'] as const
+export const probeSchema = Schema.enumString({ enum: [...answerEnum] })
+export const probeZod = z.enum(answerEnum)
+
+export function probePrompt(q: Question): string {
+  return `${formatQuestion(q)}\n\nAnswer with A, B, C, D or unsure.`
+}
+
+// ---------- Pip's exam (device, or cloud stand-in) ----------
+
+export const pipAnswerSchema = Schema.object({
+  properties: {
+    answer: Schema.enumString({ enum: [...answerEnum] }),
+    reason: Schema.string(),
+  },
+})
+export const pipAnswerZod = z.object({ answer: z.enum(answerEnum), reason: z.string() })
+
+export function pipExamPrompt(lesson: string, q: Question): string {
+  return `LESSON:
+"""
+${lesson.trim() || '(empty)'}
+"""
+
+QUESTION:
+${formatQuestion(q)}
+
+Answer using only the lesson. "reason" is one short line that quotes or paraphrases the lesson,
+for example "You said heavier things fall faster." If the lesson does not cover it, answer unsure
+and reason "You did not teach me this."`
+}
+
+// ---------- Raise hand (prefer device) ----------
+
+export const raiseHandSchema = Schema.object({
+  properties: { confused: Schema.boolean(), question: Schema.string() },
+})
+export const raiseHandZod = z.object({ confused: z.boolean(), question: z.string() })
+
+export function raiseHandPrompt(topic: string, lesson: string): string {
+  return `Your teacher is teaching you "${topic}". Here is the lesson so far:
+"""
+${lesson.trim()}
+"""
+If something in it is unclear, contradicts itself, or uses a word that was never explained,
+set confused to true and ask ONE short question (under 15 words) like a curious student.
+Otherwise set confused to false and question to "".`
+}
+
+// ---------- Tutor hint (prefer cloud) ----------
+
+export const hintSchema = Schema.object({
+  properties: { gap: Schema.string(), question: Schema.string() },
+})
+export const hintZod = z.object({ gap: z.string().min(3), question: z.string().min(3) })
+
+export function hintPrompt(topic: string, lesson: string, mistakes: string): string {
+  const override = rcString('prompt_hint')
+  const base =
+    override ||
+    `You are a Socratic tutor. A learner taught a small AI student about "{topic}". The student then failed
+some exam questions. The student only knows what the lesson says, so each mistake points to a gap or
+error in the lesson.
+
+LESSON:
+"""
+{lesson}
+"""
+
+MISTAKES (grouped by misconception):
+{mistakes}
+
+Return:
+- gap: one sentence naming the single biggest gap or error in the lesson. Address the learner as "your lesson".
+- question: ONE Socratic question that leads the learner to fix it. Never state the correct answer.
+Plain English. No em dashes.`
+  return base.replace('{topic}', topic).replace('{lesson}', lesson.trim()).replace('{mistakes}', mistakes)
+}

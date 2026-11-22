@@ -1,0 +1,110 @@
+// Firestore access. Collections follow CLAUDE.md section 7.
+import {
+  addDoc,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  increment,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+} from 'firebase/firestore'
+import { fb, isConfigured } from '../firebase'
+import type { ExamAnswer, Question } from '../ai/scoring'
+
+export interface PackDoc {
+  topic: string
+  ownerUid: string
+  classCode: string | null
+  questions: Question[]
+  cloudModel: string
+}
+
+const ok = () => isConfigured
+
+export async function savePack(id: string, pack: PackDoc): Promise<void> {
+  if (!ok()) return
+  await setDoc(doc(fb().db, 'packs', id), { ...pack, createdAt: serverTimestamp() })
+}
+
+export async function getPackDoc(id: string): Promise<PackDoc | null> {
+  if (!ok()) return null
+  const s = await getDoc(doc(fb().db, 'packs', id))
+  return s.exists() ? (s.data() as PackDoc) : null
+}
+
+export async function findPackByClassCode(code: string): Promise<{ id: string; pack: PackDoc } | null> {
+  if (!ok()) return null
+  const q = query(collection(fb().db, 'packs'), where('classCode', '==', code.toUpperCase()), limit(1))
+  const snap = await getDocs(q)
+  const d = snap.docs[0]
+  return d ? { id: d.id, pack: d.data() as PackDoc } : null
+}
+
+export async function myPacks(uid: string): Promise<{ id: string; pack: PackDoc }[]> {
+  if (!ok()) return []
+  const q = query(collection(fb().db, 'packs'), where('ownerUid', '==', uid), orderBy('createdAt', 'desc'), limit(20))
+  const snap = await getDocs(q)
+  return snap.docs.map((d) => ({ id: d.id, pack: d.data() as PackDoc }))
+}
+
+export interface ProbeDoc {
+  survivingQuestionIds: string[]
+  nanoModelVersion: string
+}
+
+export async function saveProbe(uid: string, packId: string, p: ProbeDoc): Promise<void> {
+  if (!ok()) return
+  await setDoc(doc(fb().db, 'probes', `${uid}_${packId}`), { ...p, uid, createdAt: serverTimestamp() })
+}
+
+export async function getProbe(uid: string, packId: string): Promise<ProbeDoc | null> {
+  if (!ok()) return null
+  try {
+    const s = await getDoc(doc(fb().db, 'probes', `${uid}_${packId}`))
+    return s.exists() ? (s.data() as ProbeDoc) : null
+  } catch {
+    return null
+  }
+}
+
+export interface AttemptDoc {
+  uid: string
+  packId: string
+  lesson: string
+  score: number
+  answers: Pick<ExamAnswer, 'qid' | 'answer' | 'correct' | 'inferenceSource'>[]
+  hint: { gap: string; question: string } | null
+}
+
+export async function saveAttempt(a: AttemptDoc): Promise<string | null> {
+  if (!ok()) return null
+  const ref = await addDoc(collection(fb().db, 'attempts'), { ...a, createdAt: serverTimestamp() })
+  return ref.id
+}
+
+/** Members add 1 per misconception tag to their class stats. Never lesson text. */
+export async function bumpClassStats(classCode: string, packId: string, tags: string[]): Promise<void> {
+  if (!ok() || tags.length === 0) return
+  const counts: Record<string, ReturnType<typeof increment>> = {}
+  for (const t of new Set(tags)) counts[t] = increment(1)
+  await setDoc(doc(fb().db, 'classes', classCode, 'stats', packId), counts, { merge: true })
+}
+
+export async function getClassStats(classCode: string, packId: string): Promise<Record<string, number>> {
+  if (!ok()) return {}
+  const s = await getDoc(doc(fb().db, 'classes', classCode, 'stats', packId))
+  return (s.data() as Record<string, number> | undefined) ?? {}
+}
+
+export function newClassCode(): string {
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+  let s = ''
+  const bytes = crypto.getRandomValues(new Uint8Array(6))
+  for (const b of bytes) s += alphabet[b % alphabet.length]
+  return s
+}
