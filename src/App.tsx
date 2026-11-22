@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { Toaster } from 'sonner'
+import { CooldownNotice } from '@/components/CooldownNotice'
 import { GraduationCap } from 'lucide-react'
 import { useApp, type Screen } from './state'
 import { UnderTheHood } from './components/UnderTheHood'
@@ -94,6 +95,7 @@ export default function App() {
       <footer className="border-t border-line py-6 text-center text-xs text-ink-3">
         Pip learns from you. Built with Firebase AI Logic hybrid inference.
       </footer>
+      <CooldownNotice />
       <Toaster position="bottom-center" toastOptions={{ className: 'font-sans' }} />
     </div>
   )

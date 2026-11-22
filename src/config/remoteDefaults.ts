@@ -11,6 +11,12 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   thinking_budget_exam: 2048,
   thinking_budget_hint: 512,
   raise_hand_debounce_ms: 2000,
+  // Without Nano, raise hand falls back to the cloud quota, so it waits longer between checks.
+  raise_hand_cloud_debounce_ms: 10000,
+  // Client-side pacing for cloud calls; keep under the project's per-minute quota (free tier is 15).
+  cloud_rpm: 14,
+  // The cloud stand-in answers in one batched call; 1 sample is enough at low temperature.
+  standin_samples: 1,
   voice: true,
   photo_notes: true,
   raise_hand: true,

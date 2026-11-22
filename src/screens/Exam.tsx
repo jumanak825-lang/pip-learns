@@ -8,6 +8,7 @@ import { Pip } from '@/components/Pip'
 import { Card, Eyebrow } from '@/components/ui/card'
 import { SourceBadge } from '@/components/SourceBadge'
 import { runExam } from '@/ai/pipExam'
+import { PipAIError } from '@/ai/client'
 import { CHOICES, groupByMisconception, scoreExam, type ExamAnswer } from '@/ai/scoring'
 import { bumpClassStats, saveAttempt } from '@/lib/db'
 import { track } from '@/firebase'
@@ -43,15 +44,15 @@ export function Exam() {
             score,
             answers: all.map(({ qid, answer, correct, inferenceSource }) => ({ qid, answer, correct, inferenceSource })),
             hint: null,
-          }).catch(() => undefined)
+          }).catch((err) => console.warn('[pip] could not save attempt', String(err)))
           if (s.classCode) {
             const tags = groupByMisconception(s.exam, all).map((g) => g.tag)
-            void bumpClassStats(s.classCode, s.packId, tags).catch(() => undefined)
+            void bumpClassStats(s.classCode, s.packId, tags).catch((err) => console.warn('[pip] could not update class stats', String(err)))
           }
         }
         setTimeout(() => d({ type: 'go', screen: 'feedback' }), 1400)
-      } catch {
-        toast.error('The exam stopped early. Please try again.')
+      } catch (e) {
+        toast.error(e instanceof PipAIError ? e.friendly : 'The exam stopped early. Please try again.')
         d({ type: 'go', screen: 'teach' })
       }
     })()

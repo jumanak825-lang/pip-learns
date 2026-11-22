@@ -2,7 +2,7 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app'
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, type AppCheck } from 'firebase/app-check'
 import { getAI, GoogleAIBackend, type AI } from 'firebase/ai'
-import { getAuth, connectAuthEmulator, signInAnonymously, onAuthStateChanged, type Auth, type User } from 'firebase/auth'
+import { getAuth, connectAuthEmulator, signInAnonymously, type Auth, type User } from 'firebase/auth'
 import {
   initializeFirestore,
   persistentLocalCache,
@@ -51,8 +51,10 @@ export function fb(): Services {
 
   // App Check. Debug token on localhost only; reCAPTCHA Enterprise in production.
   let appCheck: AppCheck | null = null
+  // A fixed token in .env.local (never committed) lets every local browser share one registered token.
   if (isLocalhost) {
-    ;(self as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean }).FIREBASE_APPCHECK_DEBUG_TOKEN = true
+    const fixed = (env.VITE_APPCHECK_DEBUG_TOKEN as string | undefined)?.trim()
+    ;(self as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean | string }).FIREBASE_APPCHECK_DEBUG_TOKEN = fixed || true
   }
   const siteKey = env.VITE_RECAPTCHA_SITE_KEY as string | undefined
   if (siteKey) {
@@ -95,20 +97,21 @@ export function fb(): Services {
   return services
 }
 
+// One shared sign-in. Two parallel signInAnonymously() calls (e.g. React StrictMode running an
+// effect twice) would create two users, and the app would hold the wrong uid.
+let signingIn: Promise<User> | null = null
+
 export function ensureSignedIn(): Promise<User> {
+  if (signingIn) return signingIn
   const { auth } = fb()
-  return new Promise((resolve, reject) => {
-    const off = onAuthStateChanged(auth, (u) => {
-      if (u) {
-        off()
-        resolve(u)
-      }
-    })
-    if (!auth.currentUser) signInAnonymously(auth).catch((e) => {
-      off()
-      reject(e)
-    })
+  signingIn = (async () => {
+    await auth.authStateReady()
+    return auth.currentUser ?? (await signInAnonymously(auth)).user
+  })()
+  signingIn.catch(() => {
+    signingIn = null
   })
+  return signingIn
 }
 
 export function track(name: string, params: Record<string, string | number | boolean> = {}): void {

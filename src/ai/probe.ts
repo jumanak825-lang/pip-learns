@@ -1,8 +1,12 @@
 // Ignorance probe: ONLY_ON_DEVICE. Measures what Nano already knows with NO lesson.
 // A cloud fallback would make this meaningless, so the mode never falls back.
-// In stand-in sessions the same stand-in learner is probed, so the exam stays consistent.
-import { pool, runCall } from './client'
-import { PROBE_SYSTEM, probePrompt, probeSchema, probeZod } from './prompts'
+//
+// Cloud stand-in sessions: a big cloud model knows most topics, so a bare "do you know this?"
+// probe would drop nearly everything. Instead the stand-in takes the pre-test AS PIP (lesson-only
+// persona) with an empty lesson, in one batched call. Questions it still answers correctly are
+// ones it would leak, so they are dropped.
+import { pool, runCall, PipAIError } from './client'
+import { PROBE_SYSTEM, persona, pipAnswerBatchSchema, pipAnswerBatchZod, pipExamBatchPrompt, probePrompt, probeSchema, probeZod } from './prompts'
 import { filterProbe, type PipAnswer, type Question } from './scoring'
 import { learnerCloudModel, learnerMode, type Learner } from './learner'
 import { rcNumber } from '../config/remote'
@@ -12,16 +16,23 @@ export interface ProbeResult {
   samples: Record<string, PipAnswer[]>
 }
 
+/** More than this share of failed calls means the probe is not trustworthy. */
+const MAX_FAILED_SHARE = 0.25
+
 export async function probe(
   questions: Question[],
   learner: Learner,
   onProgress?: (done: number, total: number) => void,
 ): Promise<ProbeResult> {
+  return learner === 'device' ? probeOnDevice(questions, onProgress) : probeStandIn(questions, onProgress)
+}
+
+async function probeOnDevice(questions: Question[], onProgress?: (done: number, total: number) => void): Promise<ProbeResult> {
   const n = rcNumber('samples_per_question')
   const minMisses = rcNumber('ignorance_threshold')
   const spec = {
     key: 'probe',
-    mode: learnerMode(learner),
+    mode: learnerMode('device'),
     cloudModel: learnerCloudModel(),
     system: PROBE_SYSTEM,
     schema: probeSchema,
@@ -30,19 +41,50 @@ export async function probe(
   }
   const total = questions.length * n
   let done = 0
+  let failed = 0
+  let lastError: unknown = null
   const samples: Record<string, PipAnswer[]> = {}
-  await pool(questions, learner === 'device' ? 1 : 4, async (q) => {
+  await pool(questions, 1, async (q) => {
     const answers: PipAnswer[] = []
     for (let i = 0; i < n; i++) {
+      // A failed sample is dropped, never counted as "unsure": that would fake ignorance.
       try {
-        const r = await runCall('probe', spec, probePrompt(q), probeZod)
-        answers.push(r.data)
-      } catch {
-        answers.push('unsure')
+        answers.push((await runCall('probe', spec, probePrompt(q), probeZod)).data)
+      } catch (e) {
+        failed++
+        lastError = e
       }
       onProgress?.(++done, total)
     }
     samples[q.id] = answers
   })
+  if (failed > total * MAX_FAILED_SHARE) throw failure(lastError, 'Pip could not finish the pre-test. Please try again.')
+  // A question needs `minMisses` real misses; with dropped samples it must still reach the bar.
   return { survivors: filterProbe(questions, samples, minMisses), samples }
+}
+
+async function probeStandIn(questions: Question[], onProgress?: (done: number, total: number) => void): Promise<ProbeResult> {
+  const n = Math.max(1, rcNumber('standin_samples'))
+  const spec = {
+    key: 'probe_standin',
+    mode: learnerMode('standin'),
+    cloudModel: learnerCloudModel(),
+    system: persona(),
+    schema: pipAnswerBatchSchema,
+    mime: 'application/json' as const,
+    temperature: 0,
+  }
+  const samples: Record<string, PipAnswer[]> = Object.fromEntries(questions.map((q) => [q.id, []]))
+  onProgress?.(0, n)
+  for (let i = 0; i < n; i++) {
+    const r = await runCall('probe', spec, pipExamBatchPrompt('', questions), pipAnswerBatchZod(questions.length))
+    r.data.answers.forEach((a, j) => samples[questions[j]!.id]!.push(a.answer))
+    onProgress?.(i + 1, n)
+  }
+  // Majority of samples must miss: with 1 sample, one miss is enough.
+  return { survivors: filterProbe(questions, samples, Math.floor(n / 2) + 1), samples }
+}
+
+function failure(e: unknown, fallback: string): PipAIError {
+  return e instanceof PipAIError ? e : new PipAIError(String((e as Error)?.message ?? e), fallback)
 }

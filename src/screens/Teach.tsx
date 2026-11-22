@@ -42,9 +42,9 @@ export function Teach() {
       } catch {
         setMood('idle')
       }
-    }, rcNumber('raise_hand_debounce_ms'))
+    }, rcNumber(s.learner === 'device' ? 'raise_hand_debounce_ms' : 'raise_hand_cloud_debounce_ms'))
     return () => clearTimeout(t)
-  }, [s.lesson, s.topic])
+  }, [s.lesson, s.topic, s.learner])
 
   function goExam() {
     d({ type: 'go', screen: 'exam' })

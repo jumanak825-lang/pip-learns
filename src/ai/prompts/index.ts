@@ -105,6 +105,49 @@ for example "You said heavier things fall faster." If the lesson does not cover 
 and reason "You did not teach me this."`
 }
 
+// ---------- Cloud stand-in: batched versions ----------
+// Without Nano, the stand-in answers every question in ONE cloud call, so a full loop costs a
+// handful of requests instead of dozens. The on-device path keeps one call per sample.
+
+function numbered(questions: Question[]): string {
+  return questions.map((q, i) => `${i + 1}. ${formatQuestion(q)}`).join('\n\n')
+}
+
+export const probeBatchSchema = Schema.object({
+  properties: { answers: Schema.array({ items: Schema.enumString({ enum: [...answerEnum] }) }) },
+})
+export const probeBatchZod = (n: number) => z.object({ answers: z.array(z.enum(answerEnum)).length(n) })
+
+export function probeBatchPrompt(questions: Question[]): string {
+  return `${numbered(questions)}
+
+Answer each question with A, B, C, D or unsure. Return "answers" with exactly ${questions.length} items,
+in the same order as the questions.`
+}
+
+export const pipAnswerBatchSchema = Schema.object({
+  properties: { answers: Schema.array({ items: pipAnswerSchema }) },
+})
+export const pipAnswerBatchZod = (n: number) => z.object({ answers: z.array(pipAnswerZod).length(n) })
+
+export function pipExamBatchPrompt(lesson: string, questions: Question[]): string {
+  return `LESSON:
+"""
+${lesson.trim() || '(empty)'}
+"""
+
+QUESTIONS:
+${numbered(questions)}
+
+Answer each question on its own, like a student who only studied this lesson:
+- If the lesson states the answer, or gives a rule or example you can apply to the question, pick the
+  option the lesson leads to. Follow the lesson even if you believe it is wrong.
+- Only if nothing in the lesson relates to the question, answer unsure.
+Return "answers" with exactly ${questions.length} items, in the same order as the questions. Each "reason" is
+one short line that quotes or paraphrases the lesson part you used, for example "You said heavier things
+fall faster." For unsure, the reason is "You did not teach me this."`
+}
+
 // ---------- Raise hand (prefer device) ----------
 
 export const raiseHandSchema = Schema.object({

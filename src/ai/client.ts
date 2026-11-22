@@ -11,6 +11,10 @@ import {
 import type { ZodType } from 'zod'
 import { fb, track, traced } from '../firebase'
 import { recordCall, type Source, type Stage } from '../lib/telemetry'
+import { cooldownLeft, setCooldown } from '../lib/cooldown'
+import { sleep } from '../lib/utils'
+import { rateLimitDelay } from './rateLimit'
+import { rcNumber } from '../config/remote'
 
 export { InferenceMode }
 export type Mode = (typeof InferenceMode)[keyof typeof InferenceMode]
@@ -104,6 +108,7 @@ export async function runCall<T>(
 ): Promise<CallResult<T>> {
   const model = modelFor(spec)
   const attempt = async (): Promise<CallResult<T>> => {
+    if (usesCloud(spec.mode)) await cloudSlot()
     const t0 = performance.now()
     let source: Source = 'UNKNOWN'
     try {
@@ -121,13 +126,27 @@ export async function runCall<T>(
       throw e
     }
   }
+  // Rate limits (429) wait for the delay the server asks for, up to MAX_RATE_WAITS times.
+  // Any other failure (bad JSON, schema mismatch) is retried once.
+  const withRateWaits = async (): Promise<CallResult<T>> => {
+    for (let waits = 0; ; waits++) {
+      try {
+        return await attempt()
+      } catch (e) {
+        const delay = rateLimitDelay(e)
+        if (delay === null || waits >= MAX_RATE_WAITS) throw e
+        setCooldown(delay)
+        await sleep(delay)
+      }
+    }
+  }
   const run = async () => {
     try {
-      return await attempt()
+      return await withRateWaits()
     } catch (first) {
       if (isUnavailable(first)) throw toFriendly(first)
       try {
-        return await attempt()
+        return await withRateWaits()
       } catch (second) {
         throw toFriendly(second)
       }
@@ -144,6 +163,27 @@ export function normalizeSource(raw: string | undefined, mode: Mode): Source {
   if (mode === InferenceMode.ONLY_IN_CLOUD) return 'IN_CLOUD'
   if (mode === InferenceMode.ONLY_ON_DEVICE) return 'ON_DEVICE'
   return 'UNKNOWN'
+}
+
+const MAX_RATE_WAITS = 3
+
+/** Modes that may send the request to the cloud quota. */
+function usesCloud(mode: Mode): boolean {
+  return mode === InferenceMode.ONLY_IN_CLOUD || mode === InferenceMode.PREFER_IN_CLOUD
+}
+
+// Client-side pacing so one session stays under the project's per-minute cloud quota.
+const sent: number[] = []
+async function cloudSlot(): Promise<void> {
+  const rpm = Math.max(1, rcNumber('cloud_rpm'))
+  for (;;) {
+    const now = Date.now()
+    while (sent.length && now - sent[0]! > 60_000) sent.shift()
+    const wait = Math.max(sent.length >= rpm ? 60_000 - (now - sent[0]!) + 50 : 0, cooldownLeft())
+    if (wait <= 0) break
+    await sleep(wait)
+  }
+  sent.push(Date.now())
 }
 
 function isUnavailable(e: unknown): boolean {
