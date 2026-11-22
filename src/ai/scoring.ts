@@ -71,6 +71,36 @@ export function filterProbe(
   return questions.filter((q) => survivesProbe(q, samplesById[q.id] ?? [], minMisses))
 }
 
+/**
+ * Models often put the right answer in the same slot. Move each correct option to a balanced
+ * position (each of A to D used equally across the exam) and shuffle the wrong options.
+ * Tags move with their options. `rand` is injectable for tests.
+ */
+export function balanceAnswers<Q extends Omit<Question, 'id'>>(questions: Q[], rand: () => number = Math.random): Q[] {
+  const shuffle = <T,>(a: T[]): T[] => {
+    const b = [...a]
+    for (let i = b.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1))
+      ;[b[i], b[j]] = [b[j]!, b[i]!]
+    }
+    return b
+  }
+  let slots: number[] = []
+  return questions.map((q) => {
+    if (slots.length === 0) slots = shuffle([0, 1, 2, 3])
+    const target = slots.pop()!
+    const wrong = shuffle([0, 1, 2, 3].filter((i) => i !== q.correct))
+    const order = [...wrong]
+    order.splice(target, 0, q.correct)
+    return {
+      ...q,
+      options: order.map((i) => q.options[i]!) as Question['options'],
+      tags: order.map((i) => q.tags[i]!) as Question['tags'],
+      correct: target,
+    }
+  })
+}
+
 /** Pick the exam: first N survivors, in a stable order so retries are comparable. */
 export function pickExam(survivors: Question[], n: number): Question[] {
   return survivors.slice(0, n)

@@ -38,11 +38,12 @@ export function Feedback() {
 
   if (!attempt) return null
   const prev = s.attempts.at(-2)
+  const improved = !!prev && attempt.score > prev.score
 
   return (
     <div className="space-y-8">
       <div className="grid items-center gap-8 md:grid-cols-[auto_1fr]">
-        <Pip mood={passed ? 'happy' : 'sad'} size={150} />
+        <Pip mood={passed || improved ? 'happy' : 'sad'} size={150} />
         <div>
           <Eyebrow>Attempt {attempt.n}</Eyebrow>
           <h1 className="mt-2 font-display text-5xl tracking-tight">
@@ -52,7 +53,7 @@ export function Feedback() {
           <p className="mt-2 text-lg text-ink-2">
             {passed
               ? 'Pip passed. Your lesson covers the ideas that matter.'
-              : prev && attempt.score > prev.score
+              : improved && prev
                 ? `Up ${attempt.score - prev.score} from last time. Keep going.`
                 : 'Every wrong answer points to a gap in the lesson. Let us find it.'}
           </p>

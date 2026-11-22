@@ -22,7 +22,19 @@ const IO = {
   expectedOutputs: [{ type: 'text', languages: ['en'] }],
 }
 
+let lastStatus: NanoStatus | null = null
+
+/** Last known status, so "prefer on device" calls know whether they will really hit the cloud. */
+export function nanoReady(): boolean {
+  return lastStatus === 'available'
+}
+
 export async function nanoStatus(): Promise<NanoStatus> {
+  lastStatus = await readStatus()
+  return lastStatus
+}
+
+async function readStatus(): Promise<NanoStatus> {
   const api = lm()
   if (!api) return 'unsupported'
   try {
@@ -54,5 +66,6 @@ export async function downloadNano(onProgress: (fraction: number) => void): Prom
     },
   })
   session.destroy()
+  lastStatus = 'available'
   onProgress(1)
 }

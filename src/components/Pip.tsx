@@ -24,7 +24,7 @@ export function Pip({ mood = 'idle', size = 160, className }: { mood?: Mood; siz
       aria-label={`Pip looks ${mood}`}
       role="img"
     >
-      <svg viewBox="0 0 160 160" width={size} height={size}>
+      <svg viewBox="0 0 160 160" width={size} height={size} overflow="visible">
         {/* shadow */}
         <ellipse cx="80" cy="150" rx="40" ry="5" fill="currentColor" className="text-ink/10" />
         {/* sprout */}

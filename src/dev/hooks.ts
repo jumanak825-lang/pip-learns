@@ -1,0 +1,27 @@
+// Dev only: expose the app's real AI functions to automated tests (window.__pip).
+// Loaded from main.tsx behind import.meta.env.DEV, so it never ships in production builds.
+import { probe } from '../ai/probe'
+import { askPip, runExam } from '../ai/pipExam'
+import { buildExam } from '../ai/buildExam'
+import { hint } from '../ai/hint'
+import { raiseHand } from '../ai/raiseHand'
+import { groupByMisconception, scoreExam } from '../ai/scoring'
+import { PACKS } from '../data/packs'
+import { ensureSignedIn } from '../firebase'
+import { rawLog } from '../ai/client'
+import { setCooldown } from '../lib/cooldown'
+
+;(globalThis as unknown as { __pip: unknown }).__pip = {
+  probe,
+  askPip,
+  runExam,
+  buildExam,
+  hint,
+  raiseHand,
+  groupByMisconception,
+  scoreExam,
+  PACKS,
+  ensureSignedIn,
+  rawLog,
+  setCooldown,
+}

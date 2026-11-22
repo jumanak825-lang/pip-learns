@@ -37,7 +37,8 @@ Rules:
 - Each question has exactly 4 options and one correct option (index 0 to 3).
 - Every wrong option must reflect one common, named misconception. Tag it with a short kebab-case label
   (for example "heavier-falls-faster"). The correct option's tag is "".
-- Reuse the same tag when two wrong options reflect the same misconception, so mistakes can be grouped.
+- First decide on 6 to 10 core misconceptions for this topic. Use ONLY those tags across the whole exam,
+  so each tag appears on many questions and mistakes can be grouped.
 - Test understanding of key ideas, not trivia, dates or names. Avoid "all of the above".
 - Vary which index is correct.
 - Plain English, short stems (under 25 words), short options (under 12 words).`
@@ -125,8 +126,19 @@ Answer each question with A, B, C, D or unsure. Return "answers" with exactly ${
 in the same order as the questions.`
 }
 
+// Reason first, then answer: the model finds its lesson evidence before committing to a letter.
 export const pipAnswerBatchSchema = Schema.object({
-  properties: { answers: Schema.array({ items: pipAnswerSchema }) },
+  properties: {
+    answers: Schema.array({
+      items: Schema.object({
+        properties: {
+          reason: Schema.string(),
+          answer: Schema.enumString({ enum: [...answerEnum] }),
+        },
+        propertyOrdering: ['reason', 'answer'],
+      }),
+    }),
+  },
 })
 export const pipAnswerBatchZod = (n: number) => z.object({ answers: z.array(pipAnswerZod).length(n) })
 
@@ -140,12 +152,13 @@ QUESTIONS:
 ${numbered(questions)}
 
 Answer each question on its own, like a student who only studied this lesson:
-- If the lesson states the answer, or gives a rule or example you can apply to the question, pick the
-  option the lesson leads to. Follow the lesson even if you believe it is wrong.
-- Only if nothing in the lesson relates to the question, answer unsure.
-Return "answers" with exactly ${questions.length} items, in the same order as the questions. Each "reason" is
-one short line that quotes or paraphrases the lesson part you used, for example "You said heavier things
-fall faster." For unsure, the reason is "You did not teach me this."`
+- First find the part of the lesson that relates to the question. Write it as "reason": one short line
+  that quotes or paraphrases the lesson, for example "You said heavier things fall faster."
+- Then pick the option that the lesson leads to. Apply the lesson's rules and examples to new situations,
+  the way a student would. Follow the lesson even if you believe it is wrong.
+- Only if nothing in the lesson relates to the question, the reason is "You did not teach me this." and
+  the answer is unsure.
+Return "answers" with exactly ${questions.length} items, in the same order as the questions.`
 }
 
 // ---------- Raise hand (prefer device) ----------
@@ -160,9 +173,13 @@ export function raiseHandPrompt(topic: string, lesson: string): string {
 """
 ${lesson.trim()}
 """
-If something in it is unclear, contradicts itself, or uses a word that was never explained,
-set confused to true and ask ONE short question (under 15 words) like a curious student.
-Otherwise set confused to false and question to "".`
+Raise your hand only if something stops you from understanding the main idea:
+- a key word for this topic that is used but never explained,
+- two parts of the lesson that contradict each other, or
+- a vague reference like "the thing I said before".
+Everyday words (like weight, mass, water, light, air) do not need explaining. Do not ask for more detail
+just to be curious. If the main idea is clear, set confused to false and question to "".
+If you raise your hand, set confused to true and ask ONE short question (under 15 words) like a student.`
 }
 
 // ---------- Tutor hint (prefer cloud) ----------

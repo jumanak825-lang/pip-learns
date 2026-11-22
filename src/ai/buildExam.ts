@@ -2,7 +2,7 @@
 import { InferenceMode, runCall } from './client'
 import { buildExamPrompt, examSchema, examZod } from './prompts'
 import { rcNumber, rcString } from '../config/remote'
-import type { Question } from './scoring'
+import { balanceAnswers, type Question } from './scoring'
 
 export async function buildExam(topic: string, count = rcNumber('questions_to_build')): Promise<Question[]> {
   const { data } = await runCall(
@@ -19,11 +19,23 @@ export async function buildExam(topic: string, count = rcNumber('questions_to_bu
     examZod,
   )
   const slug = topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)
-  return data.questions.map((q, i) => ({
-    id: `${slug}-${i + 1}`,
-    stem: q.stem,
-    options: q.options as Question['options'],
+  // Drop repeated stems, then spread the right answers evenly over A to D.
+  const seen = new Set<string>()
+  const unique = data.questions.filter((q) => {
+    const k = q.stem.trim().toLowerCase()
+    if (seen.has(k)) return false
+    seen.add(k)
+    return true
+  })
+  const cleaned = unique.map((q) => ({
+    stem: q.stem.trim(),
+    options: q.options.map((o) => o.trim()) as Question['options'],
     correct: q.correct,
-    tags: q.tags.map((t, j) => (j === q.correct ? '' : t || 'other')) as Question['tags'],
+    tags: q.tags.map((t, j) => (j === q.correct ? '' : kebab(t) || 'other')) as Question['tags'],
   }))
+  return balanceAnswers(cleaned).map((q, i) => ({ id: `${slug}-${i + 1}`, ...q }))
+}
+
+function kebab(t: string): string {
+  return t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)
 }

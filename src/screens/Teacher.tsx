@@ -26,7 +26,8 @@ export function Teacher() {
       const list = (await myPacks(s.uid)).filter((p) => p.pack.classCode)
       setPacks(list)
       setSel((cur) => cur ?? list[0]?.id ?? null)
-    } catch {
+    } catch (err) {
+      console.warn('[pip] could not load classes', String(err))
       toast.error('Could not load your classes.')
     }
   }, [s.uid])
@@ -153,7 +154,9 @@ export function Teacher() {
                       className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm"
                       style={{ background: `color-mix(in oklab, var(--accent) ${Math.round((n / max) * 70) + 6}%, var(--paper))` }}
                     >
-                      <span className={n / max > 0.55 ? 'text-accent-ink' : ''}>{humanTag(tag)}</span>
+                      <span className={n / max > 0.55 ? 'text-accent-ink' : ''}>
+                        {tag === 'not-covered' ? 'Left out of the lesson' : humanTag(tag)}
+                      </span>
                       <span className={`font-mono tabular-nums ${n / max > 0.55 ? 'text-accent-ink' : 'text-ink-2'}`}>{n}</span>
                     </li>
                   ))}

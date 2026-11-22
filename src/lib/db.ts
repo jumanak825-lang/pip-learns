@@ -7,11 +7,11 @@ import {
   getDocs,
   increment,
   limit,
-  orderBy,
   query,
   serverTimestamp,
   setDoc,
   where,
+  type Timestamp,
 } from 'firebase/firestore'
 import { fb, isConfigured } from '../firebase'
 import type { ExamAnswer, Question } from '../ai/scoring'
@@ -45,11 +45,16 @@ export async function findPackByClassCode(code: string): Promise<{ id: string; p
   return d ? { id: d.id, pack: d.data() as PackDoc } : null
 }
 
+/** A teacher's packs, newest first. Sorted here so the query needs no composite index. */
 export async function myPacks(uid: string): Promise<{ id: string; pack: PackDoc }[]> {
   if (!ok()) return []
-  const q = query(collection(fb().db, 'packs'), where('ownerUid', '==', uid), orderBy('createdAt', 'desc'), limit(20))
+  const q = query(collection(fb().db, 'packs'), where('ownerUid', '==', uid), limit(50))
   const snap = await getDocs(q)
-  return snap.docs.map((d) => ({ id: d.id, pack: d.data() as PackDoc }))
+  const millis = (v: unknown) => (v && typeof (v as Timestamp).toMillis === 'function' ? (v as Timestamp).toMillis() : Date.now())
+  return snap.docs
+    .map((d) => ({ id: d.id, pack: d.data() as PackDoc, at: millis(d.get('createdAt')) }))
+    .sort((a, b) => b.at - a.at)
+    .map(({ id, pack }) => ({ id, pack }))
 }
 
 export interface ProbeDoc {

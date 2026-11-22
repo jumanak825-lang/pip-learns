@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  balanceAnswers,
   filterProbe,
   groupByMisconception,
   isCorrect,
@@ -77,5 +78,31 @@ describe('scoring', () => {
       ['heavier-falls-faster', 2],
       ['not-covered', 1],
     ])
+  })
+})
+
+describe('balanceAnswers', () => {
+  const base = Array.from({ length: 12 }, (_, i) => ({
+    stem: `q${i}`,
+    options: [`right${i}`, `w1-${i}`, `w2-${i}`, `w3-${i}`] as [string, string, string, string],
+    correct: 0,
+    tags: ['', 'tag-a', 'tag-b', 'tag-c'] as [string, string, string, string],
+  }))
+  let seed = 7
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  const out = balanceAnswers(base, rand)
+
+  it('spreads the right answer evenly over A to D', () => {
+    expect([0, 1, 2, 3].map((i) => out.filter((q) => q.correct === i).length)).toEqual([3, 3, 3, 3])
+  })
+  it('keeps the right option text at the new correct index', () => {
+    out.forEach((q, i) => expect(q.options[q.correct]).toBe(`right${i}`))
+  })
+  it('moves tags with their options', () => {
+    out.forEach((q, i) => {
+      expect(q.tags[q.correct]).toBe('')
+      const origin = base[i]!
+      q.options.forEach((o, j) => expect(q.tags[j]).toBe(origin.tags[origin.options.indexOf(o)]))
+    })
   })
 })

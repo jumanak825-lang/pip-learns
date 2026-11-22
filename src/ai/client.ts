@@ -14,6 +14,7 @@ import { recordCall, type Source, type Stage } from '../lib/telemetry'
 import { cooldownLeft, setCooldown } from '../lib/cooldown'
 import { sleep } from '../lib/utils'
 import { rateLimitDelay } from './rateLimit'
+import { nanoReady } from './nano'
 import { rcNumber } from '../config/remote'
 
 export { InferenceMode }
@@ -33,6 +34,9 @@ export interface ModelSpec {
 }
 
 const cache = new Map<string, GenerativeModel>()
+
+/** Dev only: raw model replies, read by automated tests through window.__pip.rawLog. */
+export const rawLog: { stage: Stage; source: Source; text: string }[] = []
 
 export function modelFor(spec: ModelSpec): GenerativeModel {
   const cacheKey = JSON.stringify([spec.key, spec.mode, spec.cloudModel, spec.system ?? '', spec.thinkingBudget ?? 0])
@@ -114,7 +118,9 @@ export async function runCall<T>(
     try {
       const res = await model.generateContent(prompt)
       source = normalizeSource(res.response.inferenceSource, spec.mode)
-      const data = parse(res.response.text(), spec.mime, zod)
+      const text = res.response.text()
+      if (import.meta.env.DEV) rawLog.push({ stage, source, text: text.slice(0, 4000) })
+      const data = parse(text, spec.mime, zod)
       const ms = Math.round(performance.now() - t0)
       recordCall({ stage, source, ms, ok: true })
       track('pip_call', { source, stage, ms })
@@ -167,9 +173,11 @@ export function normalizeSource(raw: string | undefined, mode: Mode): Source {
 
 const MAX_RATE_WAITS = 3
 
-/** Modes that may send the request to the cloud quota. */
+/** Calls that will (or may) use the cloud quota, so they go through pacing. */
 function usesCloud(mode: Mode): boolean {
-  return mode === InferenceMode.ONLY_IN_CLOUD || mode === InferenceMode.PREFER_IN_CLOUD
+  if (mode === InferenceMode.ONLY_IN_CLOUD || mode === InferenceMode.PREFER_IN_CLOUD) return true
+  // "Prefer on device" falls back to the cloud when Nano is not ready.
+  return mode === InferenceMode.PREFER_ON_DEVICE && !nanoReady()
 }
 
 // Client-side pacing so one session stays under the project's per-minute cloud quota.

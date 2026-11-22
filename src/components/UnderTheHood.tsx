@@ -5,6 +5,7 @@ import { motion } from 'motion/react'
 import { summarize, useCalls, type Stage } from '@/lib/telemetry'
 import { Eyebrow } from './ui/card'
 import { SourceBadge } from './SourceBadge'
+import { useApp } from '@/state'
 
 const STAGE_LABEL: Record<Stage, { label: string; mode: string }> = {
   build_exam: { label: 'Build exam', mode: 'ONLY_IN_CLOUD' },
@@ -16,6 +17,8 @@ const STAGE_LABEL: Record<Stage, { label: string; mode: string }> = {
 
 export function UnderTheHood() {
   const calls = useCalls()
+  // Without Nano the whole session runs on the cloud stand-in, so show the mode it really used.
+  const standIn = useApp().s.learner === 'standin'
   const s = summarize(calls)
   const total = s.device + s.cloud
   const devicePct = total ? Math.round((s.device / total) * 100) : 0
@@ -84,7 +87,9 @@ export function UnderTheHood() {
                   {(Object.keys(STAGE_LABEL) as Stage[]).map((k) => (
                     <tr key={k} className="border-t border-line">
                       <td className="py-2">{STAGE_LABEL[k].label}</td>
-                      <td className="py-2 font-mono text-[10px] text-ink-3">{STAGE_LABEL[k].mode}</td>
+                      <td className="py-2 font-mono text-[10px] text-ink-3">
+                        {standIn && (k === 'probe' || k === 'pip_exam') ? 'ONLY_IN_CLOUD (stand-in)' : STAGE_LABEL[k].mode}
+                      </td>
                       <td className="py-2 text-right font-mono tabular-nums">{s.byStage[k].device}</td>
                       <td className="py-2 text-right font-mono tabular-nums">{s.byStage[k].cloud}</td>
                     </tr>
