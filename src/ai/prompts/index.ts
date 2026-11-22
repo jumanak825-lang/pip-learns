@@ -44,6 +44,29 @@ Rules:
 - Plain English, short stems (under 25 words), short options (under 12 words).`
 }
 
+/**
+ * "Hard" style: the kill test showed Gemini Nano already knows most textbook questions, so the
+ * ignorance probe dropped nearly all of them. These questions need the lesson's reasoning, not recall.
+ */
+export function buildExamPromptHard(topic: string, count: number): string {
+  return `Write ${count} multiple choice questions for a learner on this topic: "${topic}".
+The learner will be tested by a small AI student that only knows what the learner taught it. Write
+questions that a model with general knowledge would often get WRONG unless it was taught the idea well:
+- Apply a rule to an unusual or counterintuitive case (for example "a steel ship vs a steel nail").
+- Chain two ideas together (cause, then effect, then consequence).
+- Compare two similar situations where the obvious answer is wrong.
+- Ask what changes when one condition changes.
+Never ask for pure definitions, names, dates or trivia that can be recalled without understanding.
+Rules:
+- Each question has exactly 4 options and one correct option (index 0 to 3). It must be clearly correct.
+- Every wrong option must reflect one common, named misconception. Tag it with a short kebab-case label
+  (for example "heavier-falls-faster"). The correct option's tag is "".
+- First decide on 6 to 10 core misconceptions for this topic. Use ONLY those tags across the whole exam,
+  so each tag appears on many questions and mistakes can be grouped.
+- Make wrong options sound as reasonable as the right one.
+- Plain English, short stems (under 30 words), short options (under 14 words). No em dashes.`
+}
+
 export const examSchema = Schema.object({
   properties: {
     questions: Schema.array({

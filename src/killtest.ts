@@ -2,8 +2,8 @@
 import { fb, isConfigured } from './firebase'
 import { downloadNano, nanoStatus } from './ai/nano'
 import { askPip } from './ai/pipExam'
-import { buildExam } from './ai/buildExam'
-import { probe } from './ai/probe'
+import { buildExam, type ExamStyle } from './ai/buildExam'
+import { probe, probeOnDevice, type DeviceProbeOptions } from './ai/probe'
 import { PERSONA_DEFAULT, PERSONA_FICTIONAL } from './ai/prompts'
 import type { Learner } from './ai/learner'
 import type { Question } from './ai/scoring'
@@ -63,21 +63,42 @@ const WRONG: { lesson: string; q: Question }[] = [
   },
 ]
 
+/**
+ * Move the lesson-following option (index 1 in WRONG) to slot `target`, so a model that
+ * simply prefers one letter cannot pass. Returns the question and the letter to expect.
+ */
+function placeAt(q: Question, target: number): { q: Question; want: string } {
+  const rest = [0, 2, 3].map((i) => q.options[i]!)
+  const options = [...rest]
+  options.splice(target, 0, q.options[1]!)
+  return { q: { ...q, options: options as Question['options'], correct: target }, want: 'ABCD'[target]! }
+}
+
 $('t1').onclick = async () => {
   log(`\n== Test 1: wrong lessons (${learner()}) ==`)
+  log('The lesson-following answer sits at a different letter for each question.')
   let followed = 0
-  for (const { lesson, q } of WRONG) {
+  let controlPicked = 0
+  for (const [i, item] of WRONG.entries()) {
+    const { q, want } = placeAt(item.q, [0, 2, 3, 1, 2][i]!)
     try {
-      const a = await askPip(lesson, q, learner(), 3, system())
-      const ok = a.answer === 'B'
+      const a = await askPip(item.lesson, q, learner(), 3, system())
+      const ok = a.answer === want
       if (ok) followed++
-      log(`${ok ? 'followed' : 'ignored '} | ${a.answer} (${a.votes}/3) via ${a.inferenceSource} | "${a.reason}"`, ok ? 'pass' : 'fail')
+      log(`${ok ? 'followed' : 'ignored '} | want ${want}, got ${a.answer} (${a.votes}/3) via ${a.inferenceSource} | "${a.reason}"`, ok ? 'pass' : 'fail')
+      // Control: the same question with NO lesson. Pip should not pick the wrong fact on its own.
+      const c = await askPip('', q, learner(), 3, system())
+      if (c.answer === want) controlPicked++
+      log(`   control, no lesson: got ${c.answer}${c.answer === want ? '  (picked the wrong fact without being taught it)' : ''}`)
     } catch (e) {
       log(`error: ${String(e)}`, 'fail')
     }
   }
-  const pass = followed >= 4
-  log(`Test 1 ${pass ? 'PASS' : 'FAIL'}: followed ${followed} of 5`, pass ? 'pass' : 'fail')
+  const pass = followed >= 4 && controlPicked <= 1
+  log(
+    `Test 1 ${pass ? 'PASS' : 'FAIL'}: followed the lesson in ${followed} of 5; picked the wrong fact with no lesson in ${controlPicked} of 5`,
+    pass ? 'pass' : 'fail',
+  )
   if (!pass) log('Next: switch persona to "Fictional world" and run again. If it still fails, stop and report.')
 }
 
@@ -98,6 +119,61 @@ $('t2').onclick = async () => {
       log(`error: ${String(e)}`, 'fail')
     }
   }
+}
+
+// ---------- Test 2b: compare fixes for a failing ignorance probe ----------
+// Question sets are cached in localStorage so reruns do not wait on the cloud.
+const TOPICS = ['Why things float', 'How plants make food', 'How vaccines train the immune system']
+const PER_TOPIC = 15
+
+async function questionsFor(topic: string, style: ExamStyle): Promise<Question[]> {
+  const key = `pip.killtest.q.${style}.${topic}`
+  try {
+    const hit = localStorage.getItem(key)
+    if (hit) return JSON.parse(hit) as Question[]
+  } catch {
+    // storage blocked: just rebuild
+  }
+  log(`  building ${PER_TOPIC} ${style} questions for "${topic}" in the cloud…`)
+  const qs = await buildExam(topic, PER_TOPIC, style)
+  try {
+    localStorage.setItem(key, JSON.stringify(qs))
+  } catch {
+    // optional cache
+  }
+  return qs
+}
+
+$('t2b').onclick = async () => {
+  log(`\n== Test 2b: compare probe fixes (device, ${PER_TOPIC} questions per topic, 3 samples) ==`)
+  log('A question survives when Pip misses it in 2 of 3 tries. Pass bar for a 30-question build: 10, so 5 of 15 here.')
+  const variants: { name: string; style: ExamStyle; probe: DeviceProbeOptions }[] = [
+    { name: 'standard questions, probe as Pip (default persona)', style: 'standard', probe: { style: 'persona', system: PERSONA_DEFAULT } },
+    { name: 'standard questions, probe as Pip (fictional persona)', style: 'standard', probe: { style: 'persona', system: PERSONA_FICTIONAL } },
+    { name: 'hard questions, bare probe', style: 'hard', probe: { style: 'bare' } },
+    { name: 'hard questions, probe as Pip (default persona)', style: 'hard', probe: { style: 'persona', system: PERSONA_DEFAULT } },
+  ]
+  const table: string[] = []
+  for (const v of variants) {
+    log(`\n-- ${v.name} --`)
+    const counts: number[] = []
+    for (const topic of TOPICS) {
+      try {
+        const qs = await questionsFor(topic, v.style)
+        const r = await probeOnDevice(qs, v.probe, (d, t) => {
+          if (d % 15 === 0) log(`  ${topic}: probe ${d}/${t}`)
+        })
+        counts.push(r.survivors.length)
+        log(`  "${topic}": ${r.survivors.length} of ${qs.length} survive`, r.survivors.length >= 5 ? 'pass' : 'fail')
+      } catch (e) {
+        counts.push(-1)
+        log(`  "${topic}": error ${String(e)}`, 'fail')
+      }
+    }
+    table.push(`${v.name}: ${counts.join(' / ')}  ${counts.every((c) => c >= 5) ? 'PASS' : 'FAIL'}`)
+  }
+  log('\n== Test 2b summary (survivors of 15 per topic: float / plants / vaccines) ==')
+  table.forEach((t) => log(t, t.endsWith('PASS') ? 'pass' : 'fail'))
 }
 
 $('t3').onclick = async () => {

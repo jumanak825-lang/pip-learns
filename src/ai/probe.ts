@@ -6,10 +6,22 @@
 // persona) with an empty lesson, in one batched call. Questions it still answers correctly are
 // ones it would leak, so they are dropped.
 import { pool, runCall, PipAIError } from './client'
-import { PROBE_SYSTEM, persona, pipAnswerBatchSchema, pipAnswerBatchZod, pipExamBatchPrompt, probePrompt, probeSchema, probeZod } from './prompts'
+import {
+  PROBE_SYSTEM,
+  persona,
+  pipAnswerBatchSchema,
+  pipAnswerBatchZod,
+  pipAnswerSchema,
+  pipAnswerZod,
+  pipExamBatchPrompt,
+  pipExamPrompt,
+  probePrompt,
+  probeSchema,
+  probeZod,
+} from './prompts'
 import { filterProbe, type PipAnswer, type Question } from './scoring'
 import { learnerCloudModel, learnerMode, type Learner } from './learner'
-import { rcNumber } from '../config/remote'
+import { rcNumber, rcString } from '../config/remote'
 
 export interface ProbeResult {
   survivors: Question[]
@@ -24,21 +36,55 @@ export async function probe(
   learner: Learner,
   onProgress?: (done: number, total: number) => void,
 ): Promise<ProbeResult> {
-  return learner === 'device' ? probeOnDevice(questions, onProgress) : probeStandIn(questions, onProgress)
+  if (learner !== 'device') return probeStandIn(questions, onProgress)
+  const style = rcString('probe_style') === 'persona' ? 'persona' : 'bare'
+  return probeOnDevice(questions, { style }, onProgress)
 }
 
-async function probeOnDevice(questions: Question[], onProgress?: (done: number, total: number) => void): Promise<ProbeResult> {
+export interface DeviceProbeOptions {
+  /**
+   * "bare": ask Nano plainly whether it knows the answer.
+   * "persona": ask Pip (lesson-only persona) with an EMPTY lesson, exactly like the exam does.
+   * That measures whether Pip would leak the answer without being taught it.
+   */
+  style: 'bare' | 'persona'
+  /** persona text for the "persona" style; defaults to the live persona */
+  system?: string
+}
+
+export async function probeOnDevice(
+  questions: Question[],
+  opts: DeviceProbeOptions,
+  onProgress?: (done: number, total: number) => void,
+): Promise<ProbeResult> {
   const n = rcNumber('samples_per_question')
   const minMisses = rcNumber('ignorance_threshold')
-  const spec = {
-    key: 'probe',
-    mode: learnerMode('device'),
-    cloudModel: learnerCloudModel(),
-    system: PROBE_SYSTEM,
-    schema: probeSchema,
-    mime: 'text/x.enum' as const,
-    temperature: 1,
-  }
+  const ask =
+    opts.style === 'persona'
+      ? async (q: Question): Promise<PipAnswer> => {
+          const spec = {
+            key: 'probe_persona',
+            mode: learnerMode('device'),
+            cloudModel: learnerCloudModel(),
+            system: opts.system ?? persona(),
+            schema: pipAnswerSchema,
+            mime: 'application/json' as const,
+            temperature: 1,
+          }
+          return (await runCall('probe', spec, pipExamPrompt('', q), pipAnswerZod)).data.answer
+        }
+      : async (q: Question): Promise<PipAnswer> => {
+          const spec = {
+            key: 'probe',
+            mode: learnerMode('device'),
+            cloudModel: learnerCloudModel(),
+            system: PROBE_SYSTEM,
+            schema: probeSchema,
+            mime: 'text/x.enum' as const,
+            temperature: 1,
+          }
+          return (await runCall('probe', spec, probePrompt(q), probeZod)).data
+        }
   const total = questions.length * n
   let done = 0
   let failed = 0
@@ -49,7 +95,7 @@ async function probeOnDevice(questions: Question[], onProgress?: (done: number, 
     for (let i = 0; i < n; i++) {
       // A failed sample is dropped, never counted as "unsure": that would fake ignorance.
       try {
-        answers.push((await runCall('probe', spec, probePrompt(q), probeZod)).data)
+        answers.push(await ask(q))
       } catch (e) {
         failed++
         lastError = e

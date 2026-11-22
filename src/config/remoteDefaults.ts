@@ -4,6 +4,10 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   cloud_model_exam: 'gemini-3.5-flash-lite',
   cloud_model_hint: 'gemini-3.5-flash-lite',
   cloud_model_standin: 'gemini-3.5-flash-lite',
+  // "standard" or "hard" exam questions (see buildExamPromptHard). Set from kill test results.
+  exam_style: 'standard',
+  // Ignorance probe: "bare" asks Nano plainly; "persona" asks Pip (lesson-only persona) with no lesson.
+  probe_style: 'bare',
   samples_per_question: 3,
   questions_per_exam: 12,
   questions_to_build: 30,

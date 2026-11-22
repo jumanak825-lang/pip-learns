@@ -1,10 +1,16 @@
 // Build exam: ONLY_IN_CLOUD. A strong model writes questions and tags misconceptions.
 import { InferenceMode, runCall } from './client'
-import { buildExamPrompt, examSchema, examZod } from './prompts'
+import { buildExamPrompt, buildExamPromptHard, examSchema, examZod } from './prompts'
 import { rcNumber, rcString } from '../config/remote'
 import { balanceAnswers, type Question } from './scoring'
 
-export async function buildExam(topic: string, count = rcNumber('questions_to_build')): Promise<Question[]> {
+export type ExamStyle = 'standard' | 'hard'
+
+export async function buildExam(
+  topic: string,
+  count = rcNumber('questions_to_build'),
+  style: ExamStyle = rcString('exam_style') === 'hard' ? 'hard' : 'standard',
+): Promise<Question[]> {
   const { data } = await runCall(
     'build_exam',
     {
@@ -15,7 +21,7 @@ export async function buildExam(topic: string, count = rcNumber('questions_to_bu
       mime: 'application/json',
       thinkingBudget: rcNumber('thinking_budget_exam'),
     },
-    buildExamPrompt(topic, count),
+    style === 'hard' ? buildExamPromptHard(topic, count) : buildExamPrompt(topic, count),
     examZod,
   )
   const slug = topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)
