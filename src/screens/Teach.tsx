@@ -138,7 +138,7 @@ export function Teach() {
                   ? 'Pip is listening.'
                   : 'Keep going. Pip will ask if something is unclear.'}
           </p>
-          <div className="mt-6 w-full rounded-xl border border-dashed border-line p-4 text-sm text-ink-2">
+          <div className="mt-6 w-full rounded-xl border border-cloud/20 bg-sky p-4 text-sm text-ink-2">
             <p className="font-medium text-ink">Tips</p>
             <ul className="mt-2 list-disc space-y-1 pl-4">
               <li>Name the rule, then say why.</li>

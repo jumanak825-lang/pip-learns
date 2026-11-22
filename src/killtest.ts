@@ -146,7 +146,7 @@ async function questionsFor(topic: string, style: ExamStyle): Promise<Question[]
 
 $('t2b').onclick = async () => {
   log(`\n== Test 2b: compare probe fixes (device, ${PER_TOPIC} questions per topic, 3 samples) ==`)
-  log('A question survives when Pip misses it in 2 of 3 tries. Pass bar for a 30-question build: 10, so 5 of 15 here.')
+  log('A question survives when Pip misses it in 2 of 3 tries. Pass bar: 8 of 15 (about 16 of 30), so a 12-question exam fills with room to spare.')
   const variants: { name: string; style: ExamStyle; probe: DeviceProbeOptions }[] = [
     { name: 'standard questions, probe as Pip (default persona)', style: 'standard', probe: { style: 'persona', system: PERSONA_DEFAULT } },
     { name: 'standard questions, probe as Pip (fictional persona)', style: 'standard', probe: { style: 'persona', system: PERSONA_FICTIONAL } },
@@ -164,13 +164,13 @@ $('t2b').onclick = async () => {
           if (d % 15 === 0) log(`  ${topic}: probe ${d}/${t}`)
         })
         counts.push(r.survivors.length)
-        log(`  "${topic}": ${r.survivors.length} of ${qs.length} survive`, r.survivors.length >= 5 ? 'pass' : 'fail')
+        log(`  "${topic}": ${r.survivors.length} of ${qs.length} survive`, r.survivors.length >= 8 ? 'pass' : 'fail')
       } catch (e) {
         counts.push(-1)
         log(`  "${topic}": error ${String(e)}`, 'fail')
       }
     }
-    table.push(`${v.name}: ${counts.join(' / ')}  ${counts.every((c) => c >= 5) ? 'PASS' : 'FAIL'}`)
+    table.push(`${v.name}: ${counts.join(' / ')}  ${counts.every((c) => c >= 8) ? 'PASS' : 'FAIL'}`)
   }
   log('\n== Test 2b summary (survivors of 15 per topic: float / plants / vaccines) ==')
   table.forEach((t) => log(t, t.endsWith('PASS') ? 'pass' : 'fail'))

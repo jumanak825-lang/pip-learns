@@ -56,7 +56,7 @@ export default function App() {
 
           <div className="ml-auto flex items-center gap-2">
             {s.learner === 'standin' && (
-              <span className="hidden rounded-full border border-cloud/30 bg-cloud/10 px-2.5 py-1 font-mono text-[11px] text-cloud sm:inline">
+              <span className="hidden rounded-full border border-cloud/30 bg-sky px-2.5 py-1 font-mono text-[11px] text-cloud sm:inline">
                 {STANDIN_LABEL}
               </span>
             )}

@@ -64,7 +64,7 @@ export function Welcome() {
         <ol className="mt-8 grid max-w-lg gap-3 text-sm sm:grid-cols-3">
           {['Pick a topic Pip knows nothing about', 'Write a lesson in your own words', 'Pip takes the exam. You fix the gaps.'].map(
             (t, i) => (
-              <li key={t} className="rounded-xl border border-line bg-paper-2/60 p-3">
+              <li key={t} className="rounded-xl border border-cloud/20 bg-sky p-3">
                 <span className="font-display text-2xl text-accent">{i + 1}</span>
                 <p className="mt-1 text-ink-2">{t}</p>
               </li>
@@ -75,6 +75,7 @@ export function Welcome() {
 
       <div className="flex flex-col items-center gap-6">
         <div className="relative">
+          <div className="absolute -inset-6 -z-10 rounded-full bg-sky blur-2xl" />
           <div className="dotgrid absolute -inset-10 -z-10 rounded-full opacity-70 [mask-image:radial-gradient(circle,black,transparent_70%)]" />
           <Pip mood={awake ? 'happy' : s.nano === 'checking' ? 'thinking' : 'sleepy'} size={200} />
         </div>

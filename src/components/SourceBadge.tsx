@@ -11,7 +11,7 @@ export function SourceBadge({ source, className }: { source: Source; className?:
       className={cn(
         'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] font-medium',
         device && 'border-device/30 bg-good-soft text-device',
-        cloud && 'border-cloud/30 bg-cloud/10 text-cloud',
+        cloud && 'border-cloud/30 bg-sky text-cloud',
         !device && !cloud && 'border-line text-ink-3',
         className,
       )}
