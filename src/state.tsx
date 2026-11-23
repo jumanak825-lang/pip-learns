@@ -3,9 +3,10 @@ import { createContext, useContext, useEffect, useReducer, type Dispatch, type R
 import type { Learner } from './ai/learner'
 import type { NanoStatus } from './ai/nano'
 import type { ExamAnswer, Question } from './ai/scoring'
+import type { TutorMarks } from './ai/tutorTools'
 import { previewState } from './dev/preview'
 
-export type Screen = 'welcome' | 'topic' | 'teach' | 'exam' | 'feedback' | 'teacher'
+export type Screen = 'welcome' | 'topic' | 'teach' | 'exam' | 'feedback' | 'teacher' | 'live'
 
 export interface Attempt {
   n: number
@@ -14,6 +15,8 @@ export interface Attempt {
   answers: ExamAnswer[]
   lesson: string
   hint: { gap: string; question: string } | null
+  /** lesson lines the tutor marked and practice it added (function calling); undefined = not asked */
+  marks?: TutorMarks | null
 }
 
 export interface State {
@@ -29,6 +32,8 @@ export interface State {
   pretestWrong: number
   lesson: string
   attempts: Attempt[]
+  /** class code of the Live Teach-off this session is in (student) or hosting (teacher) */
+  live: string | null
 }
 
 const initial: State = {
@@ -43,6 +48,7 @@ const initial: State = {
   pretestWrong: 0,
   lesson: '',
   attempts: [],
+  live: null,
 }
 
 export type Action =
@@ -54,7 +60,9 @@ export type Action =
   | { type: 'lesson'; lesson: string }
   | { type: 'attempt'; attempt: Attempt }
   | { type: 'hint'; n: number; hint: Attempt['hint'] }
+  | { type: 'marks'; n: number; marks: TutorMarks | null }
   | { type: 'reset-topic' }
+  | { type: 'live'; code: string | null }
 
 function reducer(s: State, a: Action): State {
   switch (a.type) {
@@ -85,8 +93,12 @@ function reducer(s: State, a: Action): State {
       return { ...s, attempts: [...s.attempts, a.attempt] }
     case 'hint':
       return { ...s, attempts: s.attempts.map((t) => (t.n === a.n ? { ...t, hint: a.hint } : t)) }
+    case 'marks':
+      return { ...s, attempts: s.attempts.map((t) => (t.n === a.n ? { ...t, marks: a.marks } : t)) }
+    case 'live':
+      return { ...s, live: a.code }
     case 'reset-topic':
-      return { ...s, packId: null, topic: '', exam: [], lesson: '', attempts: [], classCode: null, screen: 'topic' }
+      return { ...s, packId: null, topic: '', exam: [], lesson: '', attempts: [], classCode: null, live: null, screen: 'topic' }
   }
 }
 

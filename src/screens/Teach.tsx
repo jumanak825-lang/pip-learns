@@ -9,6 +9,8 @@ import { Card, Eyebrow, Kbd } from '@/components/ui/card'
 import { SourceBadge } from '@/components/SourceBadge'
 import { raiseHand } from '@/ai/raiseHand'
 import { rcBool, rcNumber } from '@/config/remote'
+import { LinesToFix } from '@/components/TutorMarks'
+import { say } from '@/lib/speak'
 import type { Source } from '@/lib/telemetry'
 
 export function Teach() {
@@ -17,7 +19,9 @@ export function Teach() {
   const [mood, setMood] = useState<Mood>('idle')
   const lastAsked = useRef('')
   const words = s.lesson.trim() ? s.lesson.trim().split(/\s+/).length : 0
-  const lastHint = s.attempts.at(-1)?.hint ?? null
+  const last = s.attempts.at(-1)
+  const lastHint = last?.hint ?? null
+  const editor = useRef<HTMLTextAreaElement>(null)
   const round = s.attempts.length + 1
 
   // Raise hand: debounce while typing, skip short or unchanged lessons.
@@ -34,6 +38,7 @@ export function Teach() {
         if (r.data.confused && r.data.question.trim()) {
           setBubble({ text: r.data.question.trim(), source: r.source })
           setMood('confused')
+          say(r.data.question.trim())
         } else {
           setBubble(null)
           setMood('happy')
@@ -74,6 +79,20 @@ export function Teach() {
           </motion.div>
         )}
 
+        {last?.marks && (
+          <LinesToFix
+            marks={last.marks}
+            oldLesson={last.lesson}
+            lesson={s.lesson}
+            onSelect={(a, b) => {
+              const el = editor.current
+              if (!el) return
+              el.focus()
+              el.setSelectionRange(a, b)
+            }}
+          />
+        )}
+
         <Card className="mt-6 overflow-hidden">
           <div className="flex items-center justify-between border-b border-line bg-paper-2/60 px-4 py-2">
             <span className="font-mono text-[11px] text-ink-3">lesson.txt</span>
@@ -82,6 +101,7 @@ export function Teach() {
             </div>
           </div>
           <textarea
+            ref={editor}
             value={s.lesson}
             onChange={(e) => d({ type: 'lesson', lesson: e.target.value })}
             onKeyDown={(e) => {

@@ -2,7 +2,7 @@
 // New topic: build exam (cloud) -> probe (device) -> "Pip got N of M wrong. Teach him."
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowRight, Cloud, Cpu, Hash, Loader2, Sparkles } from 'lucide-react'
+import { ArrowRight, Cloud, Cpu, FileText, Hash, Loader2, NotebookPen, Sparkles, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useApp } from '@/state'
 import { PACKS } from '@/data/packs'
@@ -17,6 +17,9 @@ import { majorityVote, pickExam, type Question } from '@/ai/scoring'
 import { rcNumber, rcString } from '@/config/remote'
 import { findPackByClassCode, getProbe, savePack, saveProbe } from '@/lib/db'
 import { track } from '@/firebase'
+import { readMeta } from '@/lib/live'
+import { rcBool } from '@/config/remote'
+import { buildPackFromSource, MAX_NOTES, readPdf, type PdfInput } from '@/ai/syllabus'
 
 type Phase =
   | { kind: 'idle' }
@@ -34,6 +37,10 @@ export function PickTopic() {
   const [topic, setTopic] = useState('')
   const [code, setCode] = useState('')
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
+  const [useNotes, setUseNotes] = useState(false)
+  const [notes, setNotes] = useState('')
+  const [pdf, setPdf] = useState<PdfInput | null>(null)
+  const fromNotes = useNotes && (notes.trim().length >= 80 || !!pdf)
   const busy = phase.kind === 'building' || phase.kind === 'probing'
 
   async function prepare(packId: string, name: string, questions: Question[], classCode: string | null) {
@@ -79,7 +86,11 @@ export function PickTopic() {
     if (t.length < 3) return
     setPhase({ kind: 'building', topic: t })
     try {
-      const qs = await buildExam(t)
+      // Your own notes: questions about your course's specifics, which Pip cannot already know.
+      const qs = fromNotes
+        ? (await buildPackFromSource(t, { notes: notes.trim() || undefined, pdf: pdf ?? undefined })).questions
+        : await buildExam(t)
+      if (fromNotes) track('notes_pack', { pdf: !!pdf, chars: notes.trim().length })
       const packId = `${s.uid ?? 'anon'}-${Date.now().toString(36)}`
       if (s.uid) {
         void savePack(packId, {
@@ -106,6 +117,15 @@ export function PickTopic() {
       if (!found) {
         toast.error('No class found with that code.')
         return
+      }
+      // If the teacher is running a Live Teach-off for this class, join it (presence + leaderboard).
+      if (rcBool('live_teachoff')) {
+        const meta = await readMeta(c, 2500).catch(() => null)
+        if (meta?.status === 'live' && meta.packId === found.id) {
+          d({ type: 'live', code: c })
+          toast.success('You joined a Live Teach-off. Your score shows on the class board.')
+          track('teachoff_join', { pack: found.id })
+        }
       }
       await prepare(found.id, found.pack.topic, found.pack.questions, c)
     } catch {
@@ -167,8 +187,51 @@ export function PickTopic() {
                     className="h-10 rounded-lg border border-line bg-paper-2/50 px-3 text-sm outline-none placeholder:text-ink-3 focus:border-ink"
                     maxLength={80}
                   />
-                  <Button type="submit" disabled={topic.trim().length < 3}>
-                    Build exam <Cloud />
+                  {rcBool('notes_packs') &&
+                    (useNotes ? (
+                      <div className="flex flex-col gap-2">
+                        <textarea
+                          value={notes}
+                          onChange={(e) => setNotes(e.target.value.slice(0, MAX_NOTES))}
+                          placeholder="Paste your class notes here"
+                          className="h-24 resize-none rounded-lg border border-line bg-paper-2/50 px-3 py-2 text-sm outline-none placeholder:text-ink-3 focus:border-ink"
+                        />
+                        {rcBool('pdf_packs') &&
+                          (pdf ? (
+                            <span className="flex items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-xs">
+                              <FileText className="size-3.5 shrink-0 text-ink-3" />
+                              <span className="min-w-0 flex-1 truncate">{pdf.name}</span>
+                              <button type="button" onClick={() => setPdf(null)} aria-label="Remove PDF" className="text-ink-3 hover:text-ink">
+                                <X className="size-3.5" />
+                              </button>
+                            </span>
+                          ) : (
+                            <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-3 hover:text-ink">
+                              <FileText className="size-3.5" /> or add a PDF of your notes
+                              <input
+                                type="file"
+                                accept="application/pdf"
+                                className="sr-only"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0]
+                                  e.target.value = ''
+                                  if (f) readPdf(f).then(setPdf, (err: Error) => toast.error(err.message))
+                                }}
+                              />
+                            </label>
+                          ))}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setUseNotes(true)}
+                        className="flex items-center gap-1.5 self-start text-xs text-ink-3 hover:text-ink"
+                      >
+                        <NotebookPen className="size-3.5" /> Use your own notes
+                      </button>
+                    ))}
+                  <Button type="submit" disabled={topic.trim().length < 3 || (useNotes && !fromNotes && (notes.trim().length > 0 || !!pdf))}>
+                    {fromNotes ? 'Build from my notes' : 'Build exam'} <Cloud />
                   </Button>
                 </form>
               </Card>

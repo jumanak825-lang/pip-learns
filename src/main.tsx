@@ -4,14 +4,22 @@ import './index.css'
 import App from './App'
 import { StateProvider } from './state'
 import { fb, isConfigured } from './firebase'
+import { ErrorBoundary } from './components/ErrorBoundary'
 
 if (isConfigured) fb()
 if (import.meta.env.DEV) void import('./dev/hooks')
+// Dev only: /?crash=1 throws once so the Crashlytics pipeline can be checked end to end.
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('crash'))
+  setTimeout(() => {
+    throw new Error('Pip Crashlytics test error (dev)')
+  }, 1500)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <StateProvider>
-      <App />
-    </StateProvider>
+    <ErrorBoundary>
+      <StateProvider>
+        <App />
+      </StateProvider>
+    </ErrorBoundary>
   </StrictMode>,
 )

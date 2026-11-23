@@ -7,9 +7,17 @@ import { hint } from '../ai/hint'
 import { raiseHand } from '../ai/raiseHand'
 import { groupByMisconception, scoreExam } from '../ai/scoring'
 import { PACKS } from '../data/packs'
-import { ensureSignedIn } from '../firebase'
+import * as aiSdk from 'firebase/ai'
+import { ensureSignedIn, fb, reportError } from '../firebase'
 import { rawLog } from '../ai/client'
 import { setCooldown } from '../lib/cooldown'
+import { tutorTools } from '../ai/tutorTools'
+import { verifyNumericKeys } from '../ai/verifyKeys'
+import { buildPackFromSource } from '../ai/syllabus'
+import * as live from '../lib/live'
+import { classReport } from '../ai/classReport'
+import * as rtdbSdk from 'firebase/database'
+import { newClassCode, savePack } from '../lib/db'
 
 ;(globalThis as unknown as { __pip: unknown }).__pip = {
   probe,
@@ -22,6 +30,17 @@ import { setCooldown } from '../lib/cooldown'
   scoreExam,
   PACKS,
   ensureSignedIn,
+  fb,
+  aiSdk,
+  reportError,
   rawLog,
   setCooldown,
+  tutorTools,
+  verifyNumericKeys,
+  buildPackFromSource,
+  live,
+  classReport,
+  rtdbSdk,
+  savePack,
+  newClassCode,
 }

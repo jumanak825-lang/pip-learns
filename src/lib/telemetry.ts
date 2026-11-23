@@ -2,7 +2,17 @@
 import { useSyncExternalStore } from 'react'
 
 export type Source = 'ON_DEVICE' | 'IN_CLOUD' | 'UNKNOWN'
-export type Stage = 'build_exam' | 'probe' | 'pip_exam' | 'raise_hand' | 'hint'
+export type Stage =
+  | 'build_exam'
+  | 'probe'
+  | 'pip_exam'
+  | 'raise_hand'
+  | 'hint'
+  | 'tutor_tools'
+  | 'verify_keys'
+  | 'syllabus'
+  | 'tts'
+  | 'class_report'
 
 export interface CallRecord {
   id: number
@@ -41,7 +51,7 @@ export interface Summary {
 }
 
 export function summarize(list: CallRecord[]): Summary {
-  const stages: Stage[] = ['build_exam', 'probe', 'pip_exam', 'raise_hand', 'hint']
+  const stages: Stage[] = ['build_exam', 'probe', 'pip_exam', 'raise_hand', 'hint', 'tutor_tools', 'verify_keys', 'syllabus', 'tts', 'class_report']
   const byStage = Object.fromEntries(stages.map((s) => [s, { device: 0, cloud: 0 }])) as Summary['byStage']
   let dMs = 0
   let cMs = 0

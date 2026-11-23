@@ -28,6 +28,12 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid;
     }
 
+    // Weekly teacher reports, written only by the Genkit function (Admin SDK bypasses rules).
+    match /reports/{reportId} {
+      allow read: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow write: if false;
+    }
+
     match /attempts/{attemptId} {
       allow read: if isOwner(resource.data.uid);
       allow create: if signedIn()

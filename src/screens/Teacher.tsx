@@ -1,7 +1,7 @@
 // Screen 6: Teacher dashboard. Create a pack, share a class code, see a misconception heatmap.
 // Teachers see class totals only, never a student's lesson text.
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, Copy, Loader2, Plus, RefreshCw } from 'lucide-react'
+import { ArrowLeft, Copy, ExternalLink, FileText, Link2, Loader2, Plus, Radio, RefreshCw, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useApp } from '@/state'
 import { Button } from '@/components/ui/button'
@@ -9,8 +9,14 @@ import { Card, Eyebrow } from '@/components/ui/card'
 import { buildExam } from '@/ai/buildExam'
 import { PipAIError } from '@/ai/client'
 import { humanTag } from '@/ai/scoring'
-import { rcString } from '@/config/remote'
+import { rcBool, rcString } from '@/config/remote'
+import { buildPackFromSource, isHttpUrl, readPdf, type PdfInput } from '@/ai/syllabus'
+import { SearchSuggestions } from '@/components/SearchSuggestions'
 import { getClassStats, myPacks, newClassCode, savePack, type PackDoc } from '@/lib/db'
+import { startTeachoff } from '@/lib/live'
+import { ClassReport } from '@/components/ClassReport'
+import { getFunctions, httpsCallable } from 'firebase/functions'
+import { fb, track } from '@/firebase'
 
 export function Teacher() {
   const { s, d } = useApp()
@@ -19,6 +25,11 @@ export function Teacher() {
   const [packs, setPacks] = useState<{ id: string; pack: PackDoc }[]>([])
   const [sel, setSel] = useState<string | null>(null)
   const [stats, setStats] = useState<Record<string, number>>({})
+  const [link, setLink] = useState('')
+  const [pdf, setPdf] = useState<PdfInput | null>(null)
+  // Google Search suggestions from the last grounded build; Google requires showing them.
+  const [search, setSearch] = useState<{ packId: string; html: string } | null>(null)
+  const linkOk = !link.trim() || isHttpUrl(link)
 
   const load = useCallback(async () => {
     if (!s.uid) return
@@ -36,6 +47,14 @@ export function Teacher() {
     void load()
   }, [load])
 
+  // Cloud Functions: mark this user as a teacher (custom claim). Only once Functions are deployed.
+  useEffect(() => {
+    if (!s.uid || !rcBool('functions_enabled')) return
+    void httpsCallable(getFunctions(fb().app, 'us-central1'), 'setRole')({ role: 'teacher' }).catch((e) =>
+      console.warn('[pip] setRole failed', String(e)),
+    )
+  }, [s.uid])
+
   const selected = packs.find((p) => p.id === sel)
   useEffect(() => {
     if (!selected?.pack.classCode) return
@@ -44,15 +63,27 @@ export function Teacher() {
 
   async function create(e: React.FormEvent) {
     e.preventDefault()
-    if (!s.uid || topic.trim().length < 3) return
+    if (!s.uid || topic.trim().length < 3 || !linkOk) return
     setBusy(true)
     try {
-      const qs = await buildExam(topic.trim())
+      const url = link.trim() || undefined
+      const fromSource = url || pdf ? await buildPackFromSource(topic.trim(), { url, pdf: pdf ?? undefined }) : null
+      const qs = fromSource ? fromSource.questions : await buildExam(topic.trim())
       const id = `${s.uid}-${Date.now().toString(36)}`
       const code = newClassCode()
-      await savePack(id, { topic: topic.trim(), ownerUid: s.uid, classCode: code, questions: qs, cloudModel: rcString('cloud_model_exam') })
+      await savePack(id, {
+        topic: topic.trim(),
+        ownerUid: s.uid,
+        classCode: code,
+        questions: qs,
+        cloudModel: rcString('cloud_model_exam'),
+        ...(fromSource?.sources.length ? { sources: fromSource.sources } : {}),
+      })
       toast.success(`Class ready. Code ${code}`)
+      setSearch(fromSource?.searchHtml ? { packId: id, html: fromSource.searchHtml } : null)
       setTopic('')
+      setLink('')
+      setPdf(null)
       setSel(id)
       await load()
     } catch (err) {
@@ -90,9 +121,47 @@ export function Teacher() {
                 placeholder="e.g. Plate tectonics"
                 className="h-10 rounded-lg border border-line bg-paper-2/50 px-3 text-sm outline-none placeholder:text-ink-3 focus:border-ink"
               />
-              <Button type="submit" disabled={busy || topic.trim().length < 3 || !s.uid}>
+              {rcBool('syllabus_link') && (
+                <div className="relative">
+                  <Link2 className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-ink-3" />
+                  <input
+                    aria-label="Syllabus link (optional)"
+                    value={link}
+                    onChange={(e) => setLink(e.target.value)}
+                    placeholder="Syllabus link (optional)"
+                    inputMode="url"
+                    className={`h-10 w-full rounded-lg border bg-paper-2/50 pr-3 pl-8 text-sm outline-none placeholder:text-ink-3 focus:border-ink ${linkOk ? 'border-line' : 'border-bad'}`}
+                  />
+                </div>
+              )}
+              {rcBool('pdf_packs') &&
+                (pdf ? (
+                  <span className="flex items-center gap-2 rounded-lg border border-line bg-paper-2/50 px-3 py-2 text-sm">
+                    <FileText className="size-3.5 shrink-0 text-ink-3" />
+                    <span className="min-w-0 flex-1 truncate">{pdf.name}</span>
+                    <button type="button" onClick={() => setPdf(null)} aria-label="Remove PDF" className="text-ink-3 hover:text-ink">
+                      <X className="size-3.5" />
+                    </button>
+                  </span>
+                ) : (
+                  <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-sm text-ink-3 hover:border-ink hover:text-ink">
+                    <FileText className="size-3.5" /> Add a PDF (optional)
+                    <input
+                      type="file"
+                      accept="application/pdf"
+                      className="sr-only"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0]
+                        e.target.value = ''
+                        if (f) readPdf(f).then(setPdf, (err: Error) => toast.error(err.message))
+                      }}
+                    />
+                  </label>
+                ))}
+              <Button type="submit" disabled={busy || topic.trim().length < 3 || !s.uid || !linkOk}>
                 {busy ? <Loader2 className="animate-spin" /> : <Plus />} Create
               </Button>
+              {busy && (link.trim() || pdf) && <p className="text-xs text-ink-3">Reading your source and writing questions…</p>}
             </form>
           </Card>
           <ul className="space-y-2">
@@ -131,6 +200,26 @@ export function Teacher() {
                   >
                     <Copy /> Copy
                   </Button>
+                  {rcBool('live_teachoff') && (
+                    <Button
+                      size="sm"
+                      onClick={async () => {
+                        const code = selected.pack.classCode
+                        if (!code || !s.uid) return
+                        try {
+                          await startTeachoff(code, { hostUid: s.uid, topic: selected.pack.topic, packId: selected.id })
+                          track('teachoff_start', { pack: selected.id })
+                          d({ type: 'live', code })
+                          d({ type: 'go', screen: 'live' })
+                        } catch (err) {
+                          console.warn('[pip] could not start live round', String(err))
+                          toast.error('Could not start a live round. Is the Realtime Database set up?')
+                        }
+                      }}
+                    >
+                      <Radio /> Start Live Teach-off
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -140,6 +229,30 @@ export function Teacher() {
                   </Button>
                 </div>
               </div>
+
+              {selected.pack.sources && selected.pack.sources.length > 0 && (
+                <div className="mt-6">
+                  <Eyebrow className="mb-2">Built from</Eyebrow>
+                  <ul className="flex flex-wrap gap-2">
+                    {selected.pack.sources.map((src) => (
+                      <li key={src.uri}>
+                        <a
+                          href={src.uri}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          className="inline-flex max-w-64 items-center gap-1.5 rounded-full border border-cloud/30 bg-sky px-3 py-1 text-xs text-ink-2 hover:text-ink"
+                        >
+                          <ExternalLink className="size-3 shrink-0" />
+                          <span className="truncate">{src.title}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {search?.packId === selected.id && <SearchSuggestions html={search.html} className="mt-3" />}
+
+              {rcBool('class_report') && <ClassReport topic={selected.pack.topic} packId={selected.id} stats={stats} />}
 
               <Eyebrow className="mt-8 mb-3">Misconception heatmap</Eyebrow>
               {entries.length === 0 ? (

@@ -25,6 +25,36 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   photo_notes: true,
   raise_hand: true,
   minimum_version: '0.1.0',
+  // ---- Priority 2 extras, each behind its own flag ----
+  // Tutor uses function calling to mark the lesson lines that caused wrong answers + add practice.
+  tutor_tools: true,
+  // Code execution re-computes numeric answer keys after an exam is built; wrong keys are dropped.
+  verify_numeric_keys: true,
+  // Teachers can build a pack from a syllabus link (URL context + Google Search grounding) or a PDF.
+  syllabus_link: true,
+  pdf_packs: true,
+  // Students can build a topic from their own notes (paste or PDF). Source-specific questions
+  // survive the ignorance probe far better than textbook ones (kill test 2c).
+  notes_packs: true,
+  // Google Search grounding for link packs. Off: the free plan has no Search grounding quota.
+  search_grounding: false,
+  // Pip reads its answers aloud with the browser voice.
+  pip_speaks: true,
+  // Gemini TTS voice for Pip; empty string = browser voice only. Falls back to the browser voice
+  // offline or when the TTS quota runs out.
+  cloud_model_tts: 'gemini-2.5-flash-preview-tts',
+  tts_voice: 'Puck',
+  // A/B Testing: "socratic" (question only) or "worked_example" (a parallel solved example).
+  hint_style: 'socratic',
+  // ---- Priority 3 ----
+  // Live Teach-off: a class teaches Pip at once; projector view with presence and a live leaderboard.
+  live_teachoff: true,
+  // Cloud Functions (need the Blaze plan). Turn on after `firebase deploy --only functions`:
+  // server-side class stats, roles, and the Genkit weekly teacher report.
+  server_stats: false,
+  // Teacher class report through Firebase AI Logic (works on the free plan).
+  class_report: true,
+  functions_enabled: false,
   // Prompt overrides: empty string means "use the built-in prompt".
   prompt_persona: '',
   prompt_build_exam: '',

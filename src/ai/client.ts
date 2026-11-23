@@ -4,12 +4,15 @@
 import {
   getGenerativeModel,
   InferenceMode,
+  type EnhancedGenerateContentResponse,
   type GenerativeModel,
   type Part,
   type Schema,
+  type Tool,
+  type ToolConfig,
 } from 'firebase/ai'
 import type { ZodType } from 'zod'
-import { fb, track, traced } from '../firebase'
+import { fb, reportError, track, traced } from '../firebase'
 import { recordCall, type Source, type Stage } from '../lib/telemetry'
 import { cooldownLeft, setCooldown } from '../lib/cooldown'
 import { sleep } from '../lib/utils'
@@ -26,11 +29,19 @@ export interface ModelSpec {
   mode: Mode
   cloudModel: string
   system?: string
-  schema: Schema
-  /** "application/json" or "text/x.enum" */
-  mime: 'application/json' | 'text/x.enum'
+  /** omitted for tool calls: tools and a response schema do not mix */
+  schema?: Schema
+  /** "application/json", "text/x.enum", or "text/plain" for tool calls */
+  mime: 'application/json' | 'text/x.enum' | 'text/plain'
   thinkingBudget?: number
   temperature?: number
+  /** Cloud-only tools: function calling, code execution, Google Search, URL context. */
+  tools?: Tool[]
+  toolConfig?: ToolConfig
+  /** extra cloud generationConfig fields, e.g. responseModalities + speechConfig for Gemini TTS */
+  generation?: Record<string, unknown>
+  /** the model has its own quota (e.g. TTS), so it skips the shared per-minute pacing */
+  ownQuota?: boolean
 }
 
 const cache = new Map<string, GenerativeModel>()
@@ -39,7 +50,7 @@ const cache = new Map<string, GenerativeModel>()
 export const rawLog: { stage: Stage; source: Source; text: string }[] = []
 
 export function modelFor(spec: ModelSpec): GenerativeModel {
-  const cacheKey = JSON.stringify([spec.key, spec.mode, spec.cloudModel, spec.system ?? '', spec.thinkingBudget ?? 0])
+  const cacheKey = JSON.stringify([spec.key, spec.mode, spec.cloudModel, spec.system ?? '', spec.thinkingBudget ?? 0, spec.temperature ?? null])
   const hit = cache.get(cacheKey)
   if (hit) return hit
   const model = getGenerativeModel(fb().ai, {
@@ -47,11 +58,13 @@ export function modelFor(spec: ModelSpec): GenerativeModel {
     inCloudParams: {
       model: spec.cloudModel,
       ...(spec.system ? { systemInstruction: spec.system } : {}),
+      ...(spec.tools ? { tools: spec.tools } : {}),
+      ...(spec.toolConfig ? { toolConfig: spec.toolConfig } : {}),
       generationConfig: {
-        responseMimeType: spec.mime,
-        responseSchema: spec.schema,
+        ...(spec.schema ? { responseMimeType: spec.mime, responseSchema: spec.schema } : {}),
         ...(spec.temperature !== undefined ? { temperature: spec.temperature } : {}),
         ...(spec.thinkingBudget !== undefined ? { thinkingConfig: { thinkingBudget: spec.thinkingBudget } } : {}),
+        ...(spec.generation ?? {}),
       },
     },
     onDeviceParams: {
@@ -62,7 +75,7 @@ export function modelFor(spec: ModelSpec): GenerativeModel {
           ? { initialPrompts: [{ role: 'system', content: [{ type: 'text', value: spec.system }] }] }
           : {}),
       },
-      promptOptions: { responseConstraint: spec.schema },
+      ...(spec.schema ? { promptOptions: { responseConstraint: spec.schema } } : {}),
     },
   })
   cache.set(cacheKey, model)
@@ -87,11 +100,16 @@ export interface CallResult<T> {
 const TRACE_BY_STAGE: Partial<Record<Stage, string>> = {
   build_exam: 'exam_build_cloud',
   hint: 'hint_cloud',
+  tutor_tools: 'tutor_tools_cloud',
+  verify_keys: 'verify_keys_cloud',
+  syllabus: 'syllabus_cloud',
 }
 
 function parse<T>(text: string, mime: ModelSpec['mime'], zod: ZodType<T>): T {
   let value: unknown = text.trim()
-  if (mime === 'application/json') {
+  if (mime === 'text/plain') {
+    value = lastJson(String(value))
+  } else if (mime === 'application/json') {
     const s = String(value).replace(/^```(?:json)?\s*|\s*```$/g, '')
     value = JSON.parse(s)
   } else {
@@ -103,24 +121,58 @@ function parse<T>(text: string, mime: ModelSpec['mime'], zod: ZodType<T>): T {
 /**
  * Run one call. On invalid JSON, retry once, then throw a PipAIError with friendly copy.
  */
-export async function runCall<T>(
+export function runCall<T>(
   stage: Stage,
   spec: ModelSpec,
   prompt: string | (string | Part)[],
   zod: ZodType<T>,
   opts: { trace?: boolean } = {},
 ): Promise<CallResult<T>> {
+  return runModel(stage, spec, prompt, (res) => parse(res.text(), spec.mime, zod), opts)
+}
+
+/** Pull the last JSON object out of free text (tool calls cannot use a response schema). */
+export function lastJson(text: string): unknown {
+  const fenced = [...text.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)].map((m) => m[1]!)
+  for (const c of fenced.reverse()) {
+    try {
+      return JSON.parse(c)
+    } catch {
+      // try the next one
+    }
+  }
+  const end = text.lastIndexOf('}')
+  for (let start = text.lastIndexOf('{', end); start >= 0; start = text.lastIndexOf('{', start - 1)) {
+    try {
+      return JSON.parse(text.slice(start, end + 1))
+    } catch {
+      // widen the window
+    }
+  }
+  throw new SyntaxError('No JSON object in the reply')
+}
+
+/**
+ * Generic runner: `read` turns the raw response into data (and throws if it is unusable,
+ * which triggers one retry). Pacing, 429 waits, telemetry and traces are shared with runCall.
+ */
+export async function runModel<T>(
+  stage: Stage,
+  spec: ModelSpec,
+  prompt: string | (string | Part)[],
+  read: (res: EnhancedGenerateContentResponse) => T,
+  opts: { trace?: boolean } = {},
+): Promise<CallResult<T>> {
   const model = modelFor(spec)
   const attempt = async (): Promise<CallResult<T>> => {
-    if (usesCloud(spec.mode)) await cloudSlot()
+    if (usesCloud(spec.mode) && !spec.ownQuota) await cloudSlot()
     const t0 = performance.now()
     let source: Source = 'UNKNOWN'
     try {
       const res = await model.generateContent(prompt)
       source = normalizeSource(res.response.inferenceSource, spec.mode)
-      const text = res.response.text()
-      if (import.meta.env.DEV) rawLog.push({ stage, source, text: text.slice(0, 4000) })
-      const data = parse(text, spec.mime, zod)
+      if (import.meta.env.DEV) rawLog.push({ stage, source, text: rawText(res.response).slice(0, 4000) })
+      const data = read(res.response)
       const ms = Math.round(performance.now() - t0)
       recordCall({ stage, source, ms, ok: true })
       track('pip_call', { source, stage, ms })
@@ -146,20 +198,35 @@ export async function runCall<T>(
       }
     }
   }
+  const fail = (e: unknown): PipAIError => {
+    const f = toFriendly(e)
+    reportError(f, { stage, mode: spec.mode, model: spec.cloudModel, friendly: f.friendly })
+    return f
+  }
   const run = async () => {
     try {
       return await withRateWaits()
     } catch (first) {
-      if (isUnavailable(first)) throw toFriendly(first)
+      if (isUnavailable(first)) throw fail(first)
       try {
         return await withRateWaits()
       } catch (second) {
-        throw toFriendly(second)
+        throw fail(second)
       }
     }
   }
   const traceName = TRACE_BY_STAGE[stage]
   return opts.trace !== false && traceName ? traced(traceName, run, { stage }) : run()
+}
+
+function rawText(r: EnhancedGenerateContentResponse): string {
+  try {
+    const calls = r.functionCalls()
+    if (calls?.length) return JSON.stringify(calls)
+    return r.text()
+  } catch (e) {
+    return `(no text: ${String(e)})`
+  }
 }
 
 /** SDK reports "on_device" / "in_cloud"; the UI and Analytics use ON_DEVICE / IN_CLOUD. */

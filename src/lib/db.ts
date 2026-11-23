@@ -22,6 +22,8 @@ export interface PackDoc {
   classCode: string | null
   questions: Question[]
   cloudModel: string
+  /** where a pack built from a link came from (shown to teachers) */
+  sources?: { uri: string; title: string }[]
 }
 
 const ok = () => isConfigured
@@ -84,6 +86,8 @@ export interface AttemptDoc {
   score: number
   answers: Pick<ExamAnswer, 'qid' | 'answer' | 'correct' | 'inferenceSource'>[]
   hint: { gap: string; question: string } | null
+  /** true: the onAttemptCreated function counts class stats (Remote Config `server_stats`) */
+  serverStats?: boolean
 }
 
 export async function saveAttempt(a: AttemptDoc): Promise<string | null> {

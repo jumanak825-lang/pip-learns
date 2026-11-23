@@ -11,6 +11,8 @@ import { Teach } from './screens/Teach'
 import { Exam } from './screens/Exam'
 import { Feedback } from './screens/Feedback'
 import { Teacher } from './screens/Teacher'
+import { Live } from './screens/Live'
+import { LivePresence } from './components/LivePresence'
 import { cn } from './lib/utils'
 
 const STEPS: { key: Screen; label: string }[] = [
@@ -55,12 +57,13 @@ export default function App() {
           )}
 
           <div className="ml-auto flex items-center gap-2">
+            <LivePresence />
             {s.learner === 'standin' && (
               <span className="hidden rounded-full border border-cloud/30 bg-sky px-2.5 py-1 font-mono text-[11px] text-cloud sm:inline">
                 {STANDIN_LABEL}
               </span>
             )}
-            {s.learner && s.screen !== 'teacher' && (
+            {s.learner && s.screen !== 'teacher' && s.screen !== 'live' && (
               <button
                 onClick={() => d({ type: 'go', screen: 'teacher' })}
                 className="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-ink-2 hover:bg-paper-2 hover:text-ink sm:inline-flex"
@@ -88,6 +91,7 @@ export default function App() {
             {s.screen === 'exam' && <Exam />}
             {s.screen === 'feedback' && <Feedback />}
             {s.screen === 'teacher' && <Teacher />}
+            {s.screen === 'live' && <Live />}
           </motion.div>
         </AnimatePresence>
       </main>

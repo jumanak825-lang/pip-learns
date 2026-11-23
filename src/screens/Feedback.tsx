@@ -7,7 +7,10 @@ import { Pip } from '@/components/Pip'
 import { Button } from '@/components/ui/button'
 import { Card, Eyebrow } from '@/components/ui/card'
 import { SourceBadge } from '@/components/SourceBadge'
-import { hint as getHint } from '@/ai/hint'
+import { hint as getHint, hintStyle } from '@/ai/hint'
+import { tutorTools } from '@/ai/tutorTools'
+import { MarkedLesson, PracticeCard } from '@/components/TutorMarks'
+import { rcBool } from '@/config/remote'
 import { CHOICES, groupByMisconception, humanTag } from '@/ai/scoring'
 import type { Source } from '@/lib/telemetry'
 import { track } from '@/firebase'
@@ -21,7 +24,9 @@ export function Feedback() {
   const groups = useMemo(() => (attempt ? groupByMisconception(s.exam, attempt.answers) : []), [attempt, s.exam])
   const [hintSource, setHintSource] = useState<Source | null>(null)
   const [hintErr, setHintErr] = useState(false)
+  const [marksSource, setMarksSource] = useState<Source | null>(null)
   const asked = useRef(false)
+  const askedMarks = useRef(false)
   const passed = attempt ? attempt.score / attempt.total >= PASS : false
 
   useEffect(() => {
@@ -31,10 +36,28 @@ export function Feedback() {
       .then((r) => {
         d({ type: 'hint', n: attempt.n, hint: r.data })
         setHintSource(r.source)
-        track('hint_shown', { source: r.source, pack: s.packId ?? '' })
+        track('hint_shown', { source: r.source, pack: s.packId ?? '', style: hintStyle() })
       })
       .catch(() => setHintErr(true))
   }, [attempt, groups, s.topic, s.packId, d])
+
+  // Tutor tools (function calling, cloud only): mark the lesson lines behind wrong answers.
+  useEffect(() => {
+    if (!attempt || askedMarks.current || attempt.marks !== undefined || groups.length === 0) return
+    if (!rcBool('tutor_tools') || attempt.score / attempt.total >= PASS) return
+    askedMarks.current = true
+    tutorTools(s.topic, attempt.lesson, groups.slice(0, 3))
+      .then((r) => {
+        d({ type: 'marks', n: attempt.n, marks: r.data })
+        setMarksSource(r.source)
+        track('tutor_marked', { lines: r.data.highlights.length, practice: r.data.practice.length })
+      })
+      .catch((err) => {
+        // Optional extra: the hint and groups still work without it.
+        console.warn('[pip] tutor tools failed', String(err))
+        d({ type: 'marks', n: attempt.n, marks: null })
+      })
+  }, [attempt, groups, s.topic, d])
 
   if (!attempt) return null
   const prev = s.attempts.at(-2)
@@ -88,6 +111,18 @@ export function Feedback() {
             </div>
           </div>
         </Card>
+      )}
+
+      {!passed && attempt.marks && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <MarkedLesson lesson={attempt.lesson} marks={attempt.marks} source={marksSource} />
+          {attempt.marks.practice[0] && <PracticeCard p={attempt.marks.practice[0]} pack={s.packId ?? ''} />}
+        </div>
+      )}
+      {!passed && attempt.marks === undefined && rcBool('tutor_tools') && groups.length > 0 && (
+        <p className="flex items-center gap-2 text-sm text-ink-3">
+          <Loader2 className="size-3.5 animate-spin" /> The tutor is marking lines in your lesson…
+        </p>
       )}
 
       {groups.length > 0 && (

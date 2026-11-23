@@ -1,0 +1,50 @@
+import { describe, expect, it, vi } from 'vitest'
+
+// The AI modules import Firebase; these tests only touch pure helpers, so stub the SDK wiring.
+vi.mock('../firebase', () => ({ fb: () => ({}), track: () => {}, traced: (_n: string, f: () => unknown) => f(), isConfigured: false }))
+
+const { readMarks } = await import('./tutorTools')
+const { isNumeric } = await import('./verifyKeys')
+const { lastJson } = await import('./client')
+
+describe('readMarks (tutor function calls)', () => {
+  it('keeps valid highlights in range, drops duplicates, converts to 0-based, sorts', () => {
+    const m = readMarks(
+      [
+        { name: 'highlightSentence', args: { sentence: 3, why: 'Says heavy things sink.' } },
+        { name: 'highlightSentence', args: { sentence: 3, why: 'dup' } },
+        { name: 'highlightSentence', args: { sentence: 9, why: 'out of range' } },
+        { name: 'highlightSentence', args: { sentence: 1, why: 'Vague about density.' } },
+        { name: 'addPractice', args: { stem: 'Which floats?', options: ['a', 'b', 'c', 'd'], correct: 2, explain: 'Because.' } },
+        { name: 'addPractice', args: { stem: 'Second one', options: ['a', 'b', 'c', 'd'], correct: 0, explain: 'x.' } },
+      ],
+      4,
+    )
+    expect(m.highlights).toEqual([
+      { sentence: 0, why: 'Vague about density.' },
+      { sentence: 2, why: 'Says heavy things sink.' },
+    ])
+    expect(m.practice).toHaveLength(1)
+  })
+
+  it('throws when nothing usable came back, so the call is retried', () => {
+    expect(() => readMarks(undefined, 3)).toThrow()
+    expect(() => readMarks([{ name: 'addPractice', args: { stem: 'x', options: ['a'], correct: 9, explain: '' } }], 3)).toThrow()
+  })
+})
+
+describe('isNumeric', () => {
+  it('needs numbers in the stem and at least two options', () => {
+    expect(isNumeric({ stem: 'A 2 kg block has volume 4 L. Density?', options: ['0.5 kg/L', '2 kg/L', '8 kg/L', 'Floats'] })).toBe(true)
+    expect(isNumeric({ stem: 'Why do ships float?', options: ['1 reason', 'Air', 'Shape', 'Steel'] })).toBe(false)
+    expect(isNumeric({ stem: 'Which of 3 is true?', options: ['Air', 'Shape', 'Steel', '2'] })).toBe(false)
+  })
+})
+
+describe('lastJson', () => {
+  it('reads the last fenced block or trailing object after tool output', () => {
+    expect(lastJson('ran code\n```json\n{"checks":[{"n":1,"answer":"B"}]}\n```')).toEqual({ checks: [{ n: 1, answer: 'B' }] })
+    expect(lastJson('x = {1: 2}\nprint(x)\nDone. {"checks":[]}')).toEqual({ checks: [] })
+    expect(() => lastJson('no json')).toThrow()
+  })
+})
