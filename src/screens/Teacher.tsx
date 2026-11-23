@@ -14,7 +14,9 @@ import { buildPackFromSource, isHttpUrl, readPdf, type PdfInput } from '@/ai/syl
 import { SearchSuggestions } from '@/components/SearchSuggestions'
 import { getClassStats, myPacks, newClassCode, savePack, type PackDoc } from '@/lib/db'
 import { startTeachoff } from '@/lib/live'
-import { track } from '@/firebase'
+import { ClassReport } from '@/components/ClassReport'
+import { getFunctions, httpsCallable } from 'firebase/functions'
+import { fb, track } from '@/firebase'
 
 export function Teacher() {
   const { s, d } = useApp()
@@ -44,6 +46,14 @@ export function Teacher() {
   useEffect(() => {
     void load()
   }, [load])
+
+  // Cloud Functions: mark this user as a teacher (custom claim). Only once Functions are deployed.
+  useEffect(() => {
+    if (!s.uid || !rcBool('functions_enabled')) return
+    void httpsCallable(getFunctions(fb().app, 'us-central1'), 'setRole')({ role: 'teacher' }).catch((e) =>
+      console.warn('[pip] setRole failed', String(e)),
+    )
+  }, [s.uid])
 
   const selected = packs.find((p) => p.id === sel)
   useEffect(() => {
@@ -241,6 +251,8 @@ export function Teacher() {
                 </div>
               )}
               {search?.packId === selected.id && <SearchSuggestions html={search.html} className="mt-3" />}
+
+              {rcBool('functions_enabled') && s.uid && <ClassReport uid={s.uid} packId={selected.id} />}
 
               <Eyebrow className="mt-8 mb-3">Misconception heatmap</Eyebrow>
               {entries.length === 0 ? (

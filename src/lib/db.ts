@@ -86,6 +86,8 @@ export interface AttemptDoc {
   score: number
   answers: Pick<ExamAnswer, 'qid' | 'answer' | 'correct' | 'inferenceSource'>[]
   hint: { gap: string; question: string } | null
+  /** true: the onAttemptCreated function counts class stats (Remote Config `server_stats`) */
+  serverStats?: boolean
 }
 
 export async function saveAttempt(a: AttemptDoc): Promise<string | null> {

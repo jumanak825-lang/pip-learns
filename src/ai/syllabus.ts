@@ -40,12 +40,28 @@ export function isHttpUrl(s: string): boolean {
   }
 }
 
-function sourcePrompt(topic: string, count: number, url: string | null, pdf: PdfInput | null, search = false): string {
-  const where = [url && `the page at ${url}`, pdf && `the attached PDF "${pdf.name}"`].filter(Boolean).join(' and ')
+function sourcePrompt(topic: string, count: number, url: string | null, pdf: PdfInput | null, search = false, notes: string | null = null): string {
+  const where = [url && `the page at ${url}`, pdf && `the attached PDF "${pdf.name}"`, notes && 'the NOTES below']
+    .filter(Boolean)
+    .join(' and ')
   return `${buildExamPrompt(topic, count)}
 - Base every question on ${where}. Cover its main ideas, in the order it teaches them.
-- Only ask about ideas the source explains.${search ? ' Use Google Search only to double-check facts.' : ''}`
+- Build questions on what is specific to this source: its own examples, results, cases and rules.
+  Ask why something happened, what the source's rule predicts for a new case, or which result matches
+  which idea. Never ask about setting details that do not matter for understanding (room numbers,
+  dates, temperatures of the room, who was in which group). Every answer must follow from the source.
+- Only ask about ideas the source explains.${search ? ' Use Google Search only to double-check facts.' : ''}${
+    notes ? `
+
+NOTES:
+"""
+${notes.trim().slice(0, MAX_NOTES)}
+"""` : ''
+  }`
 }
+
+/** Pasted notes are capped so one request stays small. */
+export const MAX_NOTES = 30_000
 
 const JSON_TAIL = `
 Reply with one JSON object and nothing else:
@@ -53,27 +69,28 @@ Reply with one JSON object and nothing else:
 
 export async function buildPackFromSource(
   topic: string,
-  src: { url?: string; pdf?: PdfInput },
+  src: { url?: string; pdf?: PdfInput; notes?: string },
   count = rcNumber('questions_to_build'),
 ): Promise<PackFromSource> {
   const url = src.url && isHttpUrl(src.url) ? src.url.trim() : null
   const pdf = src.pdf ?? null
-  if (!url && !pdf) throw new Error('No source given')
+  const notes = src.notes?.trim() || null
+  if (!url && !pdf && !notes) throw new Error('No source given')
   const pdfPart: Part[] = pdf ? [{ type: 'inlineData', inlineData: { mimeType: 'application/pdf', data: pdf.data } }] : []
 
   if (!url) {
-    // PDF only: no tools needed, so the response schema keeps the JSON strict.
+    // PDF or notes only: no tools needed, so the response schema keeps the JSON strict.
     const { data } = await runCall(
       'syllabus',
       {
-        key: 'pack_pdf',
+        key: 'pack_source',
         mode: InferenceMode.ONLY_IN_CLOUD,
         cloudModel: rcString('cloud_model_exam'),
         schema: examSchema,
         mime: 'application/json',
         thinkingBudget: rcNumber('thinking_budget_exam'),
       },
-      [sourcePrompt(topic, count, null, pdf), ...pdfPart],
+      [sourcePrompt(topic, count, null, pdf, false, notes), ...pdfPart],
       examZod,
     )
     return { questions: await finishExam(topic, data.questions), sources: [], searchHtml: null }
@@ -94,7 +111,7 @@ export async function buildPackFromSource(
         thinkingBudget: rcNumber('thinking_budget_exam'),
         tools: search ? [{ urlContext: {} }, { googleSearch: {} }] : [{ urlContext: {} }],
       },
-      [sourcePrompt(topic, count, url, pdf, search) + JSON_TAIL, ...pdfPart],
+      [sourcePrompt(topic, count, url, pdf, search, notes) + JSON_TAIL, ...pdfPart],
       (res) => {
         const exam = examZod.parse(lastJson(res.text()))
         const meta = res.candidates?.[0]?.groundingMetadata

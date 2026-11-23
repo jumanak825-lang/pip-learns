@@ -33,6 +33,9 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   // Teachers can build a pack from a syllabus link (URL context + Google Search grounding) or a PDF.
   syllabus_link: true,
   pdf_packs: true,
+  // Students can build a topic from their own notes (paste or PDF). Source-specific questions
+  // survive the ignorance probe far better than textbook ones (kill test 2c).
+  notes_packs: true,
   // Google Search grounding for link packs. Off: the free plan has no Search grounding quota.
   search_grounding: false,
   // Pip reads its answers aloud with the browser voice.
@@ -46,6 +49,10 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   // ---- Priority 3 ----
   // Live Teach-off: a class teaches Pip at once; projector view with presence and a live leaderboard.
   live_teachoff: true,
+  // Cloud Functions (need the Blaze plan). Turn on after `firebase deploy --only functions`:
+  // server-side class stats, roles, and the Genkit weekly teacher report.
+  server_stats: false,
+  functions_enabled: false,
   // Prompt overrides: empty string means "use the built-in prompt".
   prompt_persona: '',
   prompt_build_exam: '',

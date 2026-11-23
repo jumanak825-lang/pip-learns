@@ -8,6 +8,7 @@ import { PERSONA_DEFAULT, PERSONA_FICTIONAL } from './ai/prompts'
 import type { Learner } from './ai/learner'
 import type { Question } from './ai/scoring'
 import { PACKS } from './data/packs'
+import { buildPackFromSource } from './ai/syllabus'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const logEl = $('log')
@@ -173,6 +174,81 @@ $('t2b').onclick = async () => {
     table.push(`${v.name}: ${counts.join(' / ')}  ${counts.every((c) => c >= 8) ? 'PASS' : 'FAIL'}`)
   }
   log('\n== Test 2b summary (survivors of 15 per topic: float / plants / vaccines) ==')
+  table.forEach((t) => log(t, t.endsWith('PASS') ? 'pass' : 'fail'))
+}
+
+// ---------- Test 2c: packs built from the learner's own notes ----------
+// Finding from 2b: Nano already knows most textbook questions. Questions built from a specific
+// source (class notes, a teacher's experiment, a made-up world) test details Nano cannot know.
+const NOTES: { topic: string; notes: string }[] = [
+  {
+    topic: 'Our class float lab',
+    notes: `Lab 4, Room 12. We tested which objects float in the class tank (fresh water, 20 C).
+The 40 g clay ball sank. Flattened into a boat shape, the same 40 g of clay floated and held 23 marbles before sinking.
+The candle floated; the steel washer sank; the apple floated with about one fifth above the water.
+When we added 6 spoons of salt, the egg that sank before floated halfway.
+Rule we agreed on: an object floats when it pushes aside water that weighs more than the object.
+Mistake from group B: they thought the boat floated because clay gets lighter when flat. It does not; the mass stayed 40 g.
+Bonus: the 2 L bottle with 500 mL of water floated upright; with 1.5 L it floated on its side.`,
+  },
+  {
+    topic: 'Glimmer moths of Varnis Island',
+    notes: `Glimmer moths glow blue when the air is cold and orange when it is warm.
+A moth glowing orange will not fly until the sun sets. Glimmer moths eat only the pollen of silver ferns.
+If silver ferns are missing, the moths sleep for up to 40 days. Young moths cannot glow until they are 12 days old.
+A moth that glows green is sick and must rest near salt rocks. Moths travel in groups of exactly seven.
+When a group loses a member it waits one night before flying on. Moths avoid the north cliffs because the wind there is too dry.`,
+  },
+  {
+    topic: 'Rules of the game Tidecraft',
+    notes: `Tidecraft is played on a board of 30 water tiles. Each player starts with 3 boats and 5 shells.
+High tide comes every 4th turn: every boat moves one tile toward the shore.
+A boat on a reef tile loses 1 shell per turn. Two boats on one tile must trade one shell each.
+You win when you have 12 shells, or when every other player has no boats left.
+A lighthouse card lets you skip a high tide once. You may never hold more than 2 lighthouse cards.
+If you run out of shells, your boats drift: they move one tile at random each turn.`,
+  },
+]
+
+$('t2c').onclick = async () => {
+  log(`\n== Test 2c: probe packs built from notes (device, ${PER_TOPIC} questions each, 3 samples) ==`)
+  log('Same pass bar as 2b: 8 of 15 survive. One real topic with class-specific details, two made-up ones.')
+  const table: string[] = []
+  for (const style of ['bare', 'persona'] as const) {
+    log(`\n-- ${style === 'bare' ? 'bare probe' : 'probe as Pip (default persona)'} --`)
+    const counts: number[] = []
+    for (const n of NOTES) {
+      try {
+        const key = `pip.killtest.q.notes.${n.topic}`
+        let qs: Question[] | null = null
+        try {
+          const hit = localStorage.getItem(key)
+          if (hit) qs = JSON.parse(hit) as Question[]
+        } catch {
+          // rebuild
+        }
+        if (!qs) {
+          log(`  building ${PER_TOPIC} questions from the notes for "${n.topic}" in the cloud…`)
+          qs = (await buildPackFromSource(n.topic, { notes: n.notes }, PER_TOPIC)).questions
+          try {
+            localStorage.setItem(key, JSON.stringify(qs))
+          } catch {
+            // optional cache
+          }
+        }
+        const r = await probeOnDevice(qs, { style, system: PERSONA_DEFAULT }, (d, t) => {
+          if (d % 15 === 0) log(`  ${n.topic}: probe ${d}/${t}`)
+        })
+        counts.push(r.survivors.length)
+        log(`  "${n.topic}": ${r.survivors.length} of ${qs.length} survive`, r.survivors.length >= 8 ? 'pass' : 'fail')
+      } catch (e) {
+        counts.push(-1)
+        log(`  "${n.topic}": error ${String(e)}`, 'fail')
+      }
+    }
+    table.push(`notes, ${style} probe: ${counts.join(' / ')}  ${counts.every((c) => c >= 8) ? 'PASS' : 'FAIL'}`)
+  }
+  log('\n== Test 2c summary (survivors of 15: class lab / glimmer moths / Tidecraft) ==')
   table.forEach((t) => log(t, t.endsWith('PASS') ? 'pass' : 'fail'))
 }
 

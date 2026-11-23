@@ -53,8 +53,9 @@ export function Exam() {
             score,
             answers: all.map(({ qid, answer, correct, inferenceSource }) => ({ qid, answer, correct, inferenceSource })),
             hint: null,
+            ...(rcBool('server_stats') ? { serverStats: true } : {}),
           }).catch((err) => console.warn('[pip] could not save attempt', String(err)))
-          if (s.classCode) {
+          if (s.classCode && !rcBool('server_stats')) {
             const tags = groupByMisconception(s.exam, all).map((g) => g.tag)
             void bumpClassStats(s.classCode, s.packId, tags).catch((err) => console.warn('[pip] could not update class stats', String(err)))
           }
