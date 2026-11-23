@@ -7,7 +7,8 @@ import { hint } from '../ai/hint'
 import { raiseHand } from '../ai/raiseHand'
 import { groupByMisconception, scoreExam } from '../ai/scoring'
 import { PACKS } from '../data/packs'
-import { ensureSignedIn } from '../firebase'
+import * as aiSdk from 'firebase/ai'
+import { ensureSignedIn, fb, reportError } from '../firebase'
 import { rawLog } from '../ai/client'
 import { setCooldown } from '../lib/cooldown'
 import { tutorTools } from '../ai/tutorTools'
@@ -25,6 +26,9 @@ import { buildPackFromSource } from '../ai/syllabus'
   scoreExam,
   PACKS,
   ensureSignedIn,
+  fb,
+  aiSdk,
+  reportError,
   rawLog,
   setCooldown,
   tutorTools,

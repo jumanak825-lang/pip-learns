@@ -16,6 +16,7 @@ const STAGE_LABEL: Record<Stage, { label: string; mode: string }> = {
   tutor_tools: { label: 'Tutor marks lines (function calling)', mode: 'ONLY_IN_CLOUD' },
   verify_keys: { label: 'Check number answers (code execution)', mode: 'ONLY_IN_CLOUD' },
   syllabus: { label: 'Pack from link or PDF (Search, URL context)', mode: 'ONLY_IN_CLOUD' },
+  tts: { label: 'Pip speaks (Gemini TTS)', mode: 'ONLY_IN_CLOUD' },
 }
 
 // Extra (P2) stages only show once they have run, so the core table stays short.

@@ -37,6 +37,10 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   search_grounding: false,
   // Pip reads its answers aloud with the browser voice.
   pip_speaks: true,
+  // Gemini TTS voice for Pip; empty string = browser voice only. Falls back to the browser voice
+  // offline or when the TTS quota runs out.
+  cloud_model_tts: 'gemini-2.5-flash-preview-tts',
+  tts_voice: 'Puck',
   // A/B Testing: "socratic" (question only) or "worked_example" (a parallel solved example).
   hint_style: 'socratic',
   // Prompt overrides: empty string means "use the built-in prompt".

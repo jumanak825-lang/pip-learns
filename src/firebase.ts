@@ -13,7 +13,11 @@ import {
 import { getRemoteConfig, fetchAndActivate, type RemoteConfig } from 'firebase/remote-config'
 import { getAnalytics, isSupported as analyticsSupported, logEvent, type Analytics } from 'firebase/analytics'
 import { getPerformance, trace as perfTrace, type FirebasePerformance } from 'firebase/performance'
+import { breadcrumbs, getCrashlytics, log as crashLog, recordError, type Crashlytics } from 'firebase/crashlytics'
 import { REMOTE_DEFAULTS } from './config/remoteDefaults'
+
+/** Shown in Crashlytics so errors can be tied to a release. Keep in step with package.json. */
+export const APP_VERSION = '0.2.0'
 
 const env = import.meta.env
 export const firebaseConfig = {
@@ -39,6 +43,7 @@ export interface Services {
   rc: RemoteConfig
   analytics: Analytics | null
   perf: FirebasePerformance | null
+  crash: Crashlytics | null
 }
 
 let services: Services | null = null
@@ -87,7 +92,20 @@ export function fb(): Services {
     perf = null
   }
 
-  services = { app, appCheck, ai, auth, db, rc, analytics: null, perf }
+  // Crashlytics for web (public preview): uncaught errors are captured automatically; handled
+  // failures go through reportError(). Breadcrumbs add recent fetches and clicks to each report.
+  let crash: Crashlytics | null = null
+  try {
+    crash = getCrashlytics(app, {
+      appVersion: APP_VERSION,
+      features: [breadcrumbs()],
+      customAttributes: { env: import.meta.env.DEV ? 'dev' : 'prod' },
+    })
+  } catch (e) {
+    console.warn('[pip] Crashlytics unavailable', String(e))
+  }
+
+  services = { app, appCheck, ai, auth, db, rc, analytics: null, perf, crash }
 
   void analyticsSupported().then((ok) => {
     if (ok && services && firebaseConfig.measurementId) services.analytics = getAnalytics(app)
@@ -120,6 +138,26 @@ export function track(name: string, params: Record<string, string | number | boo
     if (a) logEvent(a, name, params)
   } catch {
     // analytics must never break the app
+  }
+}
+
+/** Send a handled error to Crashlytics. Never throws. */
+export function reportError(e: unknown, attrs: Record<string, string | number | boolean> = {}): void {
+  try {
+    const c = services?.crash
+    if (c) recordError(c, e instanceof Error ? e : new Error(String(e)), attrs)
+  } catch {
+    // reporting must never break the app
+  }
+}
+
+/** A breadcrumb log line for Crashlytics. */
+export function crashNote(message: string, attrs: Record<string, string | number | boolean> = {}): void {
+  try {
+    const c = services?.crash
+    if (c) crashLog(c, message, attrs)
+  } catch {
+    // optional
   }
 }
 

@@ -12,7 +12,7 @@ import {
   type ToolConfig,
 } from 'firebase/ai'
 import type { ZodType } from 'zod'
-import { fb, track, traced } from '../firebase'
+import { fb, reportError, track, traced } from '../firebase'
 import { recordCall, type Source, type Stage } from '../lib/telemetry'
 import { cooldownLeft, setCooldown } from '../lib/cooldown'
 import { sleep } from '../lib/utils'
@@ -38,6 +38,10 @@ export interface ModelSpec {
   /** Cloud-only tools: function calling, code execution, Google Search, URL context. */
   tools?: Tool[]
   toolConfig?: ToolConfig
+  /** extra cloud generationConfig fields, e.g. responseModalities + speechConfig for Gemini TTS */
+  generation?: Record<string, unknown>
+  /** the model has its own quota (e.g. TTS), so it skips the shared per-minute pacing */
+  ownQuota?: boolean
 }
 
 const cache = new Map<string, GenerativeModel>()
@@ -60,6 +64,7 @@ export function modelFor(spec: ModelSpec): GenerativeModel {
         ...(spec.schema ? { responseMimeType: spec.mime, responseSchema: spec.schema } : {}),
         ...(spec.temperature !== undefined ? { temperature: spec.temperature } : {}),
         ...(spec.thinkingBudget !== undefined ? { thinkingConfig: { thinkingBudget: spec.thinkingBudget } } : {}),
+        ...(spec.generation ?? {}),
       },
     },
     onDeviceParams: {
@@ -160,7 +165,7 @@ export async function runModel<T>(
 ): Promise<CallResult<T>> {
   const model = modelFor(spec)
   const attempt = async (): Promise<CallResult<T>> => {
-    if (usesCloud(spec.mode)) await cloudSlot()
+    if (usesCloud(spec.mode) && !spec.ownQuota) await cloudSlot()
     const t0 = performance.now()
     let source: Source = 'UNKNOWN'
     try {
@@ -193,15 +198,20 @@ export async function runModel<T>(
       }
     }
   }
+  const fail = (e: unknown): PipAIError => {
+    const f = toFriendly(e)
+    reportError(f, { stage, mode: spec.mode, model: spec.cloudModel, friendly: f.friendly })
+    return f
+  }
   const run = async () => {
     try {
       return await withRateWaits()
     } catch (first) {
-      if (isUnavailable(first)) throw toFriendly(first)
+      if (isUnavailable(first)) throw fail(first)
       try {
         return await withRateWaits()
       } catch (second) {
-        throw toFriendly(second)
+        throw fail(second)
       }
     }
   }
