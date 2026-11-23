@@ -252,7 +252,7 @@ export function Teacher() {
               )}
               {search?.packId === selected.id && <SearchSuggestions html={search.html} className="mt-3" />}
 
-              {rcBool('functions_enabled') && s.uid && <ClassReport uid={s.uid} packId={selected.id} />}
+              {rcBool('class_report') && <ClassReport topic={selected.pack.topic} packId={selected.id} stats={stats} />}
 
               <Eyebrow className="mt-8 mb-3">Misconception heatmap</Eyebrow>
               {entries.length === 0 ? (

@@ -52,6 +52,8 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   // Cloud Functions (need the Blaze plan). Turn on after `firebase deploy --only functions`:
   // server-side class stats, roles, and the Genkit weekly teacher report.
   server_stats: false,
+  // Teacher class report through Firebase AI Logic (works on the free plan).
+  class_report: true,
   functions_enabled: false,
   // Prompt overrides: empty string means "use the built-in prompt".
   prompt_persona: '',

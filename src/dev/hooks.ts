@@ -15,6 +15,7 @@ import { tutorTools } from '../ai/tutorTools'
 import { verifyNumericKeys } from '../ai/verifyKeys'
 import { buildPackFromSource } from '../ai/syllabus'
 import * as live from '../lib/live'
+import { classReport } from '../ai/classReport'
 import * as rtdbSdk from 'firebase/database'
 import { newClassCode, savePack } from '../lib/db'
 
@@ -38,6 +39,7 @@ import { newClassCode, savePack } from '../lib/db'
   verifyNumericKeys,
   buildPackFromSource,
   live,
+  classReport,
   rtdbSdk,
   savePack,
   newClassCode,
