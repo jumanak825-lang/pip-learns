@@ -87,20 +87,17 @@ export function joinTeachoff(code: string, uid: string, total: number): () => vo
   let first = true
   const off = onValue(connected, (snap) => {
     if (snap.val() !== true) return
-    void onDisconnect(me)
-      .update({ online: false })
-      .then(() => {
-        if (first) {
-          first = false
-          // Keep an earlier score if the student rejoins the same round.
-          return runTransaction(me, (cur: Omit<LivePlayer, 'uid'> | null) =>
-            cur
-              ? { ...cur, online: true, total }
-              : { name: nickname(uid), online: true, best: -1, last: -1, attempts: 0, total },
-          ).then(() => undefined)
-        }
-        return update(me, { online: true })
-      })
+    // Order matters: the row must exist before onDisconnect is registered, because the rules
+    // validate the disconnect write against the full row.
+    const ensureRow = first
+      ? // Keep an earlier score if the student rejoins the same round.
+        runTransaction(me, (cur: Omit<LivePlayer, 'uid'> | null) =>
+          cur ? { ...cur, online: true, total } : { name: nickname(uid), online: true, best: -1, last: -1, attempts: 0, total },
+        ).then(() => undefined)
+      : update(me, { online: true })
+    first = false
+    void ensureRow
+      .then(() => onDisconnect(me).update({ online: false }))
       .catch((e) => console.warn('[pip] live presence failed', String(e)))
   })
   return () => {
