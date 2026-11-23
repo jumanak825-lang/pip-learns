@@ -43,6 +43,9 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   tts_voice: 'Puck',
   // A/B Testing: "socratic" (question only) or "worked_example" (a parallel solved example).
   hint_style: 'socratic',
+  // ---- Priority 3 ----
+  // Live Teach-off: a class teaches Pip at once; projector view with presence and a live leaderboard.
+  live_teachoff: true,
   // Prompt overrides: empty string means "use the built-in prompt".
   prompt_persona: '',
   prompt_build_exam: '',

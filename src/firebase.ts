@@ -28,6 +28,10 @@ export const firebaseConfig = {
   messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID as string | undefined,
   appId: env.VITE_FIREBASE_APP_ID as string | undefined,
   measurementId: env.VITE_FIREBASE_MEASUREMENT_ID as string | undefined,
+  // Realtime Database (Live Teach-off). Defaults to the project's default instance.
+  databaseURL:
+    (env.VITE_FIREBASE_DATABASE_URL as string | undefined) ||
+    (env.VITE_FIREBASE_PROJECT_ID ? `https://${env.VITE_FIREBASE_PROJECT_ID as string}-default-rtdb.firebaseio.com` : undefined),
 }
 
 export const isConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId)

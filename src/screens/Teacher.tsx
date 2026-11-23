@@ -1,7 +1,7 @@
 // Screen 6: Teacher dashboard. Create a pack, share a class code, see a misconception heatmap.
 // Teachers see class totals only, never a student's lesson text.
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, Copy, ExternalLink, FileText, Link2, Loader2, Plus, RefreshCw, X } from 'lucide-react'
+import { ArrowLeft, Copy, ExternalLink, FileText, Link2, Loader2, Plus, Radio, RefreshCw, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useApp } from '@/state'
 import { Button } from '@/components/ui/button'
@@ -13,6 +13,8 @@ import { rcBool, rcString } from '@/config/remote'
 import { buildPackFromSource, isHttpUrl, readPdf, type PdfInput } from '@/ai/syllabus'
 import { SearchSuggestions } from '@/components/SearchSuggestions'
 import { getClassStats, myPacks, newClassCode, savePack, type PackDoc } from '@/lib/db'
+import { startTeachoff } from '@/lib/live'
+import { track } from '@/firebase'
 
 export function Teacher() {
   const { s, d } = useApp()
@@ -188,6 +190,26 @@ export function Teacher() {
                   >
                     <Copy /> Copy
                   </Button>
+                  {rcBool('live_teachoff') && (
+                    <Button
+                      size="sm"
+                      onClick={async () => {
+                        const code = selected.pack.classCode
+                        if (!code || !s.uid) return
+                        try {
+                          await startTeachoff(code, { hostUid: s.uid, topic: selected.pack.topic, packId: selected.id })
+                          track('teachoff_start', { pack: selected.id })
+                          d({ type: 'live', code })
+                          d({ type: 'go', screen: 'live' })
+                        } catch (err) {
+                          console.warn('[pip] could not start live round', String(err))
+                          toast.error('Could not start a live round. Is the Realtime Database set up?')
+                        }
+                      }}
+                    >
+                      <Radio /> Start Live Teach-off
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size="sm"

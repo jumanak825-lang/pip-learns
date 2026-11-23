@@ -17,6 +17,8 @@ import { majorityVote, pickExam, type Question } from '@/ai/scoring'
 import { rcNumber, rcString } from '@/config/remote'
 import { findPackByClassCode, getProbe, savePack, saveProbe } from '@/lib/db'
 import { track } from '@/firebase'
+import { readMeta } from '@/lib/live'
+import { rcBool } from '@/config/remote'
 
 type Phase =
   | { kind: 'idle' }
@@ -106,6 +108,15 @@ export function PickTopic() {
       if (!found) {
         toast.error('No class found with that code.')
         return
+      }
+      // If the teacher is running a Live Teach-off for this class, join it (presence + leaderboard).
+      if (rcBool('live_teachoff')) {
+        const meta = await readMeta(c, 2500).catch(() => null)
+        if (meta?.status === 'live' && meta.packId === found.id) {
+          d({ type: 'live', code: c })
+          toast.success('You joined a Live Teach-off. Your score shows on the class board.')
+          track('teachoff_join', { pack: found.id })
+        }
       }
       await prepare(found.id, found.pack.topic, found.pack.questions, c)
     } catch {

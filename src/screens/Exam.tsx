@@ -11,6 +11,7 @@ import { runExam } from '@/ai/pipExam'
 import { PipAIError } from '@/ai/client'
 import { CHOICES, groupByMisconception, scoreExam, type ExamAnswer } from '@/ai/scoring'
 import { bumpClassStats, saveAttempt } from '@/lib/db'
+import { reportLiveScore } from '@/lib/live'
 import { track } from '@/firebase'
 import { hintStyle } from '@/ai/hint'
 import { rcBool } from '@/config/remote'
@@ -41,6 +42,9 @@ export function Exam() {
         // A/B Testing goal: score_up, split by the hint style the learner saw.
         if (prev !== undefined && score > prev) track('score_up', { pack: s.packId ?? '', from: prev, to: score, hint_style: hintStyle() })
         d({ type: 'attempt', attempt: { n, score, total, answers: all, lesson, hint: null } })
+        // Live Teach-off: push the score to the class leaderboard (Realtime Database).
+        if (s.live && s.uid)
+          void reportLiveScore(s.live, s.uid, score, total).catch((err) => console.warn('[pip] live score failed', String(err)))
         if (s.uid && s.packId) {
           void saveAttempt({
             uid: s.uid,

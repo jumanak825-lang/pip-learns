@@ -44,6 +44,7 @@ export function previewState(base: State): State {
     exam,
     pretestWrong: 11,
     lesson: pack.sampleLesson,
+    live: screen === 'live' ? 'FLT7KQ' : null,
     attempts:
       screen === 'feedback'
         ? [
