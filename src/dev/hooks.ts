@@ -10,6 +10,9 @@ import { PACKS } from '../data/packs'
 import { ensureSignedIn } from '../firebase'
 import { rawLog } from '../ai/client'
 import { setCooldown } from '../lib/cooldown'
+import { tutorTools } from '../ai/tutorTools'
+import { verifyNumericKeys } from '../ai/verifyKeys'
+import { buildPackFromSource } from '../ai/syllabus'
 
 ;(globalThis as unknown as { __pip: unknown }).__pip = {
   probe,
@@ -24,4 +27,7 @@ import { setCooldown } from '../lib/cooldown'
   ensureSignedIn,
   rawLog,
   setCooldown,
+  tutorTools,
+  verifyNumericKeys,
+  buildPackFromSource,
 }

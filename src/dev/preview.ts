@@ -58,8 +58,27 @@ export function previewState(base: State): State {
                 gap: 'Your lesson says heavy things sink, but never explains why a heavy steel ship floats.',
                 question: 'What does a ship have inside it that a steel nail does not?',
               },
+              marks: MARKS,
             },
           ]
-        : [],
+        : screen === 'teach'
+          ? [{ n: 1, score: a1.filter((a) => a.correct).length, total: 12, answers: a1, lesson: pack.sampleLesson, hint: null, marks: MARKS }]
+          : [],
   }
+}
+
+// Synthetic tutor function calls for the preview (sentence indexes into the sample lesson).
+const MARKS = {
+  highlights: [
+    { sentence: 0, why: 'Does weight alone decide if something sinks?' },
+    { sentence: 2, why: 'What about the water the object pushes aside?' },
+  ],
+  practice: [
+    {
+      stem: 'A huge log and a small pebble go in a pond. Which floats?',
+      options: ['The pebble, it is lighter', 'The log, it is less dense than water', 'Both sink', 'Neither, they hover'] as [string, string, string, string],
+      correct: 1,
+      explain: 'Floating depends on density compared to water, not on total weight.',
+    },
+  ],
 }

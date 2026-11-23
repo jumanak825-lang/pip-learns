@@ -13,7 +13,13 @@ const STAGE_LABEL: Record<Stage, { label: string; mode: string }> = {
   pip_exam: { label: "Pip's exam", mode: 'ONLY_ON_DEVICE' },
   raise_hand: { label: 'Raise hand', mode: 'PREFER_ON_DEVICE' },
   hint: { label: 'Tutor hint', mode: 'PREFER_IN_CLOUD' },
+  tutor_tools: { label: 'Tutor marks lines (function calling)', mode: 'ONLY_IN_CLOUD' },
+  verify_keys: { label: 'Check number answers (code execution)', mode: 'ONLY_IN_CLOUD' },
+  syllabus: { label: 'Pack from link or PDF (Search, URL context)', mode: 'ONLY_IN_CLOUD' },
 }
+
+// Extra (P2) stages only show once they have run, so the core table stays short.
+const CORE: Stage[] = ['build_exam', 'probe', 'pip_exam', 'raise_hand', 'hint']
 
 export function UnderTheHood() {
   const calls = useCalls()
@@ -84,7 +90,9 @@ export function UnderTheHood() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(Object.keys(STAGE_LABEL) as Stage[]).map((k) => (
+                  {(Object.keys(STAGE_LABEL) as Stage[])
+                    .filter((k) => CORE.includes(k) || s.byStage[k].device + s.byStage[k].cloud > 0)
+                    .map((k) => (
                     <tr key={k} className="border-t border-line">
                       <td className="py-2">{STAGE_LABEL[k].label}</td>
                       <td className="py-2 font-mono text-[10px] text-ink-3">

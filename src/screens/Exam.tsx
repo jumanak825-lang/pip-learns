@@ -12,6 +12,10 @@ import { PipAIError } from '@/ai/client'
 import { CHOICES, groupByMisconception, scoreExam, type ExamAnswer } from '@/ai/scoring'
 import { bumpClassStats, saveAttempt } from '@/lib/db'
 import { track } from '@/firebase'
+import { hintStyle } from '@/ai/hint'
+import { rcBool } from '@/config/remote'
+import { canSpeak, hush, say, setVoiceOn, useVoiceOn } from '@/lib/speak'
+import { Volume2, VolumeX } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export function Exam() {
@@ -34,7 +38,8 @@ export function Exam() {
         const n = s.attempts.length + 1
         const prev = s.attempts.at(-1)?.score
         track('teach_attempt', { pack: s.packId ?? '', n, score, total })
-        if (prev !== undefined && score > prev) track('score_up', { pack: s.packId ?? '', from: prev, to: score })
+        // A/B Testing goal: score_up, split by the hint style the learner saw.
+        if (prev !== undefined && score > prev) track('score_up', { pack: s.packId ?? '', from: prev, to: score, hint_style: hintStyle() })
         d({ type: 'attempt', attempt: { n, score, total, answers: all, lesson, hint: null } })
         if (s.uid && s.packId) {
           void saveAttempt({
@@ -60,6 +65,17 @@ export function Exam() {
 
   const latest = answers.at(-1)
   const score = scoreExam(answers)
+  const voiceOn = useVoiceOn()
+  const voiceAllowed = rcBool('pip_speaks') && canSpeak()
+
+  // Pip reads each answer aloud as it lands (browser voice, on-device).
+  useEffect(() => {
+    if (!latest || !voiceAllowed) return
+    const q = s.exam[answers.length - 1]
+    const pick = latest.answer === 'unsure' ? -1 : CHOICES.indexOf(latest.answer)
+    say(pick < 0 ? latest.reason : `${q?.options[pick] ?? ''}. ${latest.reason}`)
+  }, [latest, voiceAllowed, answers.length, s.exam])
+  useEffect(() => hush, [])
   const mood = done ? (score / total >= 0.75 ? 'happy' : 'sad') : 'thinking'
 
   return (
@@ -92,6 +108,16 @@ export function Exam() {
           })}
         </div>
         {latest && <SourceBadge source={latest.inferenceSource} className="mt-4" />}
+        {voiceAllowed && (
+          <button
+            onClick={() => setVoiceOn(!voiceOn)}
+            className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs text-ink-2 hover:bg-paper-2 hover:text-ink"
+            aria-pressed={voiceOn}
+          >
+            {voiceOn ? <Volume2 className="size-3.5" /> : <VolumeX className="size-3.5" />}
+            {voiceOn ? 'Pip speaks' : 'Pip is muted'}
+          </button>
+        )}
       </aside>
 
       <div>

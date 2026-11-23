@@ -25,6 +25,20 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   photo_notes: true,
   raise_hand: true,
   minimum_version: '0.1.0',
+  // ---- Priority 2 extras, each behind its own flag ----
+  // Tutor uses function calling to mark the lesson lines that caused wrong answers + add practice.
+  tutor_tools: true,
+  // Code execution re-computes numeric answer keys after an exam is built; wrong keys are dropped.
+  verify_numeric_keys: true,
+  // Teachers can build a pack from a syllabus link (URL context + Google Search grounding) or a PDF.
+  syllabus_link: true,
+  pdf_packs: true,
+  // Google Search grounding for link packs. Off: the free plan has no Search grounding quota.
+  search_grounding: false,
+  // Pip reads its answers aloud with the browser voice.
+  pip_speaks: true,
+  // A/B Testing: "socratic" (question only) or "worked_example" (a parallel solved example).
+  hint_style: 'socratic',
   // Prompt overrides: empty string means "use the built-in prompt".
   prompt_persona: '',
   prompt_build_exam: '',

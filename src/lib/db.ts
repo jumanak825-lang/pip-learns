@@ -22,6 +22,8 @@ export interface PackDoc {
   classCode: string | null
   questions: Question[]
   cloudModel: string
+  /** where a pack built from a link came from (shown to teachers) */
+  sources?: { uri: string; title: string }[]
 }
 
 const ok = () => isConfigured

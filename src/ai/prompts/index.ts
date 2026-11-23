@@ -212,11 +212,20 @@ export const hintSchema = Schema.object({
 })
 export const hintZod = z.object({ gap: z.string().min(3), question: z.string().min(3) })
 
-export function hintPrompt(topic: string, lesson: string, mistakes: string): string {
+export type HintStyle = 'socratic' | 'worked_example'
+
+const HINT_RETURN: Record<HintStyle, string> = {
+  socratic: `- question: ONE Socratic question that leads the learner to fix it. Never state the correct answer.`,
+  worked_example: `- question: a worked example in at most 3 short sentences. Pick a DIFFERENT, parallel situation (not one
+  from the exam), show how the idea applies there, then ask the learner to use the same idea in their lesson.
+  Never state the answer to any exam question.`,
+}
+
+export function hintPrompt(topic: string, lesson: string, mistakes: string, style: HintStyle = 'socratic'): string {
   const override = rcString('prompt_hint')
   const base =
     override ||
-    `You are a Socratic tutor. A learner taught a small AI student about "{topic}". The student then failed
+    `You are a patient tutor. A learner taught a small AI student about "{topic}". The student then failed
 some exam questions. The student only knows what the lesson says, so each mistake points to a gap or
 error in the lesson.
 
@@ -230,7 +239,7 @@ MISTAKES (grouped by misconception):
 
 Return:
 - gap: one sentence naming the single biggest gap or error in the lesson. Address the learner as "your lesson".
-- question: ONE Socratic question that leads the learner to fix it. Never state the correct answer.
+${HINT_RETURN[style]}
 Plain English. No em dashes.`
   return base.replace('{topic}', topic).replace('{lesson}', lesson.trim()).replace('{mistakes}', mistakes)
 }
