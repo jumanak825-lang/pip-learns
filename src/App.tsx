@@ -13,6 +13,7 @@ import { Feedback } from './screens/Feedback'
 import { Teacher } from './screens/Teacher'
 import { Live } from './screens/Live'
 import { LivePresence } from './components/LivePresence'
+import { OfflinePill } from './components/OfflinePill'
 import { cn } from './lib/utils'
 
 const STEPS: { key: Screen; label: string }[] = [
@@ -57,6 +58,7 @@ export default function App() {
           )}
 
           <div className="ml-auto flex items-center gap-2">
+            <OfflinePill />
             <LivePresence />
             {s.learner === 'standin' && (
               <span className="hidden rounded-full border border-cloud/30 bg-sky px-2.5 py-1 font-mono text-[11px] text-cloud sm:inline">
