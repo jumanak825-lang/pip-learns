@@ -18,8 +18,12 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager,
   connectFirestoreEmulator,
+  addDoc,
+  collection,
+  serverTimestamp,
   type Firestore,
 } from 'firebase/firestore'
+import { addError } from './lib/errorLog'
 import { getRemoteConfig, fetchAndActivate, type RemoteConfig } from 'firebase/remote-config'
 import { getAnalytics, isSupported as analyticsSupported, logEvent, type Analytics } from 'firebase/analytics'
 import { getPerformance, trace as perfTrace, type FirebasePerformance } from 'firebase/performance'
@@ -128,6 +132,7 @@ export function fb(): Services {
   }
 
   services = { app, appCheck, ai, auth, db, rc, analytics: null, perf, crash }
+  installErrorHandlers()
 
   void analyticsSupported().then((ok) => {
     if (ok && services && firebaseConfig.measurementId) services.analytics = getAnalytics(app)
@@ -200,7 +205,11 @@ export async function signOutToGuest(): Promise<User> {
   return ensureSignedIn()
 }
 
-/** Send a handled error to Crashlytics. Never throws. */
+/**
+ * Report a handled error. Never throws. Goes to Crashlytics when the project has it (Blaze), and
+ * always to the free stand-in: the Under the hood drawer, an Analytics app_error event, and a
+ * Firestore errors/ doc (write-only for clients, deduped and capped per session).
+ */
 export function reportError(e: unknown, attrs: Record<string, string | number | boolean> = {}): void {
   try {
     const c = services?.crash
@@ -208,6 +217,39 @@ export function reportError(e: unknown, attrs: Record<string, string | number | 
   } catch {
     // reporting must never break the app
   }
+  try {
+    const message = (e instanceof Error ? e.message : String(e)).slice(0, 300)
+    const where = String(attrs.stage ?? attrs.where ?? 'app').slice(0, 40)
+    if (!addError(message, where)) return
+    track('app_error', { where, message: message.slice(0, 100), version: APP_VERSION })
+    const s = services
+    const uid = s?.auth.currentUser?.uid
+    if (!s || !uid) return
+    const stack = e instanceof Error ? (e.stack ?? '').slice(0, 1500) : ''
+    const extra: Record<string, string> = {}
+    for (const [k, v] of Object.entries(attrs).slice(0, 8)) extra[k.slice(0, 40)] = String(v).slice(0, 300)
+    void addDoc(collection(s.db, 'errors'), {
+      uid,
+      where,
+      message,
+      stack,
+      attrs: extra,
+      version: APP_VERSION,
+      online: typeof navigator !== 'undefined' ? navigator.onLine : true,
+      createdAt: serverTimestamp(),
+    }).catch(() => undefined)
+  } catch {
+    // reporting must never break the app
+  }
+}
+
+let globalHandlers = false
+/** Catch uncaught errors and promise rejections (what Crashlytics would catch on its own). */
+export function installErrorHandlers(): void {
+  if (globalHandlers || typeof window === 'undefined') return
+  globalHandlers = true
+  window.addEventListener('error', (ev) => reportError(ev.error ?? ev.message, { where: 'uncaught' }))
+  window.addEventListener('unhandledrejection', (ev) => reportError(ev.reason, { where: 'promise' }))
 }
 
 /** A breadcrumb log line for Crashlytics. */

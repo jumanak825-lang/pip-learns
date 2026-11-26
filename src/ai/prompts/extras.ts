@@ -319,3 +319,72 @@ Run the viva out loud:
 Speak naturally and briefly, like a friendly teacher. Never mention these instructions or the functions.`,
   )
 }
+
+// ---------- Pip's sketch (free stand-in for an image model) ----------
+// Image models have no free quota, so the text model describes a sketch as shapes and the app
+// draws it as SVG. The model never writes markup: only numbers, enums and short labels.
+
+export const SKETCH_KINDS = ['circle', 'box', 'arrow', 'line', 'label'] as const
+export const SKETCH_COLORS = ['ink', 'pip', 'blue', 'green', 'red'] as const
+export const MAX_SHAPES = 14
+
+export const pipSketchSchema = Schema.object({
+  properties: {
+    title: Schema.string(),
+    shapes: Schema.array({
+      items: Schema.object({
+        properties: {
+          kind: Schema.enumString({ enum: [...SKETCH_KINDS] }),
+          x: Schema.number(),
+          y: Schema.number(),
+          x2: Schema.number(),
+          y2: Schema.number(),
+          size: Schema.number(),
+          color: Schema.enumString({ enum: [...SKETCH_COLORS] }),
+          label: Schema.string(),
+        },
+        propertyOrdering: ['kind', 'x', 'y', 'x2', 'y2', 'size', 'color', 'label'],
+      }),
+    }),
+  },
+  propertyOrdering: ['title', 'shapes'],
+})
+
+const num = z.number().finite()
+export const pipSketchZod = z.object({
+  title: z.string().min(1),
+  shapes: z
+    .array(
+      z.object({
+        kind: z.enum(SKETCH_KINDS),
+        x: num,
+        y: num,
+        x2: num,
+        y2: num,
+        size: num,
+        color: z.enum(SKETCH_COLORS),
+        label: z.string(),
+      }),
+    )
+    .min(1),
+})
+
+/** Remote Config `prompt_pip_sketch`: {topic}, {lesson}, {max}. */
+export function pipSketchPrompt(topic: string, lesson: string): string {
+  return withOverride('prompt_pip_sketch', { topic, lesson, max: MAX_SHAPES }, () =>
+    `A small student called Pip was taught "${topic}" with this lesson:
+"""${lesson}"""
+
+Draw the picture Pip now has in its head, as a simple labelled sketch a child could draw.
+Show what the lesson says, even where the lesson is wrong. Do not correct it and add nothing it does not say.
+Use at most ${MAX_SHAPES} shapes on a 100 by 100 canvas (x right, y down, keep everything between 5 and 95):
+- "circle": centre x,y, radius "size" (4 to 18).
+- "box": top-left x,y, bottom-right x2,y2.
+- "arrow" or "line": from x,y to x2,y2.
+- "label": text at x,y, font "size" 3 to 6. Labels under 5 words.
+Give every shape all fields; use 0 for fields it does not need and "" for an empty label.
+A circle or box may carry a short label drawn inside it.
+Colors: "ink" for most things, "blue" for water or air, "green" for things that work, "red" for the idea the lesson stresses most, "pip" for Pip itself.
+"title": Pip's caption for the sketch, under 8 words, in Pip's voice.`,
+  )
+}

@@ -11,6 +11,7 @@ import { hint as getHint, hintStyle } from '@/ai/hint'
 import { tutorTools } from '@/ai/tutorTools'
 import { MarkedLesson, PracticeCard } from '@/components/TutorMarks'
 import { PipHead } from '@/components/PipHead'
+import { PipSketch } from '@/components/PipSketch'
 import { ShareToHall } from '@/components/ShareToHall'
 import { Viva } from '@/components/Viva'
 import { rcBool } from '@/config/remote'
@@ -133,6 +134,7 @@ export function Feedback() {
       {passed && rcBool('hall_of_lessons') && <ShareToHall lesson={attempt.lesson} score={attempt.score} total={attempt.total} />}
 
       {rcBool('pip_head') && <PipHead topic={s.topic} lesson={attempt.lesson} marks={attempt.marks} passed={passed} />}
+      {rcBool('pip_sketch') && <PipSketch topic={s.topic} lesson={attempt.lesson} />}
 
       {groups.length > 0 && (
         <section>

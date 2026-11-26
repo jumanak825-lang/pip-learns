@@ -53,6 +53,20 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Error log (free stand-in for the Crashlytics console). Clients may only add their own
+    // small records; nobody reads them from the app. Read them in the Firebase console.
+    match /errors/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'where', 'message', 'stack', 'attrs', 'version', 'online', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.message is string && request.resource.data.message.size() <= 300
+        && request.resource.data.stack is string && request.resource.data.stack.size() <= 1500
+        && request.resource.data.where is string && request.resource.data.where.size() <= 40
+        && request.resource.data.attrs is map && request.resource.data.attrs.size() <= 8
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+
     match /attempts/{attemptId} {
       allow read: if isOwner(resource.data.uid);
       allow create: if signedIn()

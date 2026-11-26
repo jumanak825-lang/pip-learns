@@ -59,6 +59,8 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   // ---- Optional extras ----
   // Inside Pip's head: what Pip believes after a lesson (on device when possible).
   pip_head: true,
+  // Pip's sketch: the cloud text model describes a drawing as shapes; the app draws it (no image quota).
+  pip_sketch: true,
   // Pip forgets: memory of a topic fades over days unless you re-teach it.
   pip_forgets: true,
   // Hall of lessons: share a lesson that made Pip pass, after an AI moderation check.
@@ -87,6 +89,7 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   prompt_class_report: '',
   prompt_tts: '',
   prompt_pip_head: '',
+  prompt_pip_sketch: '',
   prompt_moderation: '',
   prompt_viva_questions: '',
   prompt_viva_judge: '',

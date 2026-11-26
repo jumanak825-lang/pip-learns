@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Cloud, Cpu, Wrench, X } from 'lucide-react'
 import { motion } from 'motion/react'
 import { summarize, useCalls, type Stage } from '@/lib/telemetry'
+import { useErrors } from '@/lib/errorLog'
 import { Eyebrow } from './ui/card'
 import { SourceBadge } from './SourceBadge'
 import { useApp } from '@/state'
@@ -22,6 +23,7 @@ const STAGE_LABEL: Record<Stage, { label: string; mode: string }> = {
   moderation: { label: 'Hall of lessons check', mode: 'ONLY_IN_CLOUD' },
   viva: { label: "Professor's viva", mode: 'ONLY_IN_CLOUD' },
   class_report: { label: 'Class report for teachers', mode: 'ONLY_IN_CLOUD' },
+  pip_sketch: { label: "Pip's sketch", mode: 'PREFER_IN_CLOUD' },
 }
 
 // Extra (P2) stages only show once they have run, so the core table stays short.
@@ -29,6 +31,7 @@ const CORE: Stage[] = ['build_exam', 'probe', 'pip_exam', 'raise_hand', 'hint']
 
 export function UnderTheHood() {
   const calls = useCalls()
+  const errors = useErrors()
   // Without Nano the whole session runs on the cloud stand-in, so show the mode it really used.
   const standIn = useApp().s.learner === 'standin'
   const s = summarize(calls)
@@ -125,6 +128,19 @@ export function UnderTheHood() {
                   </li>
                 ))}
                 {calls.length === 0 && <li className="text-sm text-ink-3">No calls yet.</li>}
+              </ul>
+            </div>
+
+            <div>
+              <Eyebrow className="mb-2">Errors this session</Eyebrow>
+              <ul className="space-y-1">
+                {errors.slice(-5).reverse().map((e) => (
+                  <li key={e.id} className="text-sm">
+                    <span className="font-mono text-[11px] text-bad">{e.where}</span>{' '}
+                    <span className="text-ink-2">{e.message}</span>
+                  </li>
+                ))}
+                {errors.length === 0 && <li className="text-sm text-ink-3">None. Errors are logged to Analytics and Firestore.</li>}
               </ul>
             </div>
           </motion.aside>
