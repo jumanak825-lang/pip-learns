@@ -8,62 +8,146 @@ had a gap. Fix the lesson and teach again until Pip passes.
 
 Built for the #BuildHybridAI 2026 hackathon with **Firebase AI Logic hybrid inference**.
 
+**Try it:** https://pip-hackathon.web.app (Chrome 139+ on desktop; see "On-device model" below)
+
 ## Why hybrid is the product
 
-Big models know too much to be honest students. Gemini Nano is small, and Pip measures what it does not
-know (the "ignorance probe") so the exam only tests what you taught.
+Explaining something is the fastest way to find out what you do not understand. But a big AI model makes a
+bad student: it already knows the answers, so it "passes" even when your explanation is wrong.
+
+Gemini Nano is small, and Pip measures what it does not know (the **ignorance probe**) before the exam.
+Only questions Nano gets wrong on its own make it into the exam, so a passing score has to come from your
+lesson. The small model's weakness is the feature. The cloud does what needs a strong model: writing a
+correct exam, tagging misconceptions and coaching you.
+
+## The loop
+
+1. **Pick a topic:** a ready pack, a class code from your teacher, any new topic, or **your own notes**
+   (paste them or add a PDF).
+2. **Pre-test:** Pip answers the exam with no lesson, on the device. Questions Pip already knows are dropped.
+3. **Teach:** write, dictate or paste your lesson. Pip raises a hand live when something is unclear.
+4. **Exam:** Pip answers 12 questions one at a time, quoting your lesson as its reason ("You said heavier
+   things sink"). Three samples per question, majority wins.
+5. **Feedback:** wrong answers grouped by misconception, one tutor hint, the exact lesson lines that caused
+   them, and a practice question for you. Edit the lesson and re-teach. Your score line climbs.
+
+## Every AI call and its inference mode
+
+All AI runs on **Firebase AI Logic** (`firebase/ai`). Each job has its own model instance and mode.
 
 | AI call | Mode | Why |
 | --- | --- | --- |
-| Build exam | `ONLY_IN_CLOUD` | A strong model writes correct questions and tags misconceptions |
-| Ignorance probe | `ONLY_ON_DEVICE` | Must measure Nano's own knowledge; a fallback would make it meaningless |
-| Pip's exam | `ONLY_ON_DEVICE` | One model scores every answer; 3 samples per question, majority vote |
-| Pip raises a hand | `PREFER_ON_DEVICE` | Runs while you type; not scored, so fallback is fine |
-| Tutor hint | `PREFER_IN_CLOUD` | Quality first; offline falls back to Nano |
+| Build exam | `ONLY_IN_CLOUD` | A strong model writes correct questions and tags a misconception on every wrong option |
+| Ignorance probe | `ONLY_ON_DEVICE` | Must measure Nano's own knowledge; a cloud fallback would make it meaningless |
+| Pip's exam | `ONLY_ON_DEVICE` | One model scores every answer; 12 questions x 3 samples, structured output (answer enum + reason) |
+| Pip raises a hand | `PREFER_ON_DEVICE` | Runs while you type (debounced); nothing is scored, so fallback is fine |
+| Tutor hint | `PREFER_IN_CLOUD` | Quality first; offline it falls back to Nano for a simpler hint |
+| Tutor marks lines | `ONLY_IN_CLOUD` | **Function calling**: `highlightSentence()` marks the lesson line behind a wrong answer, `addPractice()` adds a practice question |
+| Check number answers | `ONLY_IN_CLOUD` | **Code execution** re-solves numeric answer keys in Python; questions with a wrong key are dropped |
+| Pack from notes, PDF or link | `ONLY_IN_CLOUD` | **PDF input** and **URL context**; optional **Google Search grounding** (needs a paid plan, off by default) |
+| Pip speaks | `ONLY_IN_CLOUD` | **Gemini TTS** gives Pip a voice; offline it falls back to the browser voice |
+| Class report | `ONLY_IN_CLOUD` | Turns a class's misconception counts into a summary and a next-lesson idea (totals only, never lesson text) |
 
-If Nano is not available, the whole session runs on a labeled "Cloud stand-in, less honest learner".
-On-device and cloud answers are never mixed inside one exam.
+Rules Pip follows:
+
+- **Never mix sources in one exam.** If Nano is not available (for example on a judge's machine), the whole
+  session runs on a "Cloud stand-in, less honest learner", clearly labeled in the UI.
+- **Every response is checked:** JSON is validated with zod (retry once, then a friendly error), and
+  `response.inferenceSource` is shown as an On-device or Cloud badge on every answer.
+- **Every call is measured:** an Analytics `pip_call` event `{source, stage}`, a Performance trace, and the
+  **Under the hood** drawer (on-device vs cloud counts, cloud calls avoided, average latency per source).
+  Firebase's AI monitoring has no on-device data; these events fill that gap.
+- **Cloud model names, prompts and sample counts come from Remote Config**, never hard-coded.
+
+## For teachers
+
+Create a class pack from a topic, your syllabus link or a PDF, share the class code, and watch a
+misconception heatmap fill in as students teach. Teachers see class totals only, never a student's lesson.
+
+**Live Teach-off:** start a live round and put the projector view on screen. The whole class teaches Pip at
+once; a leaderboard reorders in real time as each student's Pip finishes an exam (Realtime Database with
+presence). Students appear under generated nicknames.
+
+## Firebase products
+
+| Product | What Pip uses it for |
+| --- | --- |
+| AI Logic | All AI above, all four hybrid modes, function calling, code execution, URL context, PDF input, TTS |
+| App Check | reCAPTCHA Enterprise in production, limited-use tokens (replay protection); debug token on localhost only |
+| Authentication | Anonymous sign-in, so anyone can try Pip with no account |
+| Cloud Firestore | Packs, probes, attempts, class stats; persistent local cache for offline use |
+| Realtime Database | Live Teach-off presence (`onDisconnect`) and leaderboard |
+| Remote Config | Model names, prompts, samples per question, exam size, thresholds, feature flags for every extra |
+| Google Analytics | `pip_call`, `teach_attempt`, `score_up`, `hint_shown`, `tutor_marked`, `teachoff_*` |
+| A/B Testing | `hint_style` (Socratic question vs worked example), goal event `score_up` |
+| Performance Monitoring | Custom traces `pip_exam_on_device`, `exam_build_cloud`, `hint_cloud` and more |
+| Crashlytics (web, preview) | Uncaught errors, failed AI calls and React render crashes, with breadcrumbs (needs the Blaze plan) |
+| Hosting | HTTPS URL, installable PWA, offline app shell via a service worker |
+| Cloud Functions (optional) | Roles, server-side class stats, a weekly Genkit email report. Needs the Blaze plan; off by default |
 
 ## Run it locally
 
 Requirements: Node 20+, Chrome 139+ on desktop.
 
-1. Enable the on-device model in Chrome: open `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`,
-   set it to **Enabled**, and restart Chrome.
-2. Create a Firebase project, add a web app, and enable **Firebase AI Logic** (Gemini Developer API),
-   **Anonymous Authentication** and **Cloud Firestore**.
-3. Copy `.env.example` to `.env.local` and paste your web app config.
-4. Install and run:
+1. **On-device model:** open `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, set it to
+   **Enabled**, and restart Chrome. The model downloads the first time you click **Download Pip** in the app
+   (one time, a few minutes). Without it, Pip runs as the labeled cloud stand-in.
+2. Create a Firebase project and a web app. Enable **Firebase AI Logic** (Gemini Developer API),
+   **Anonymous Authentication**, **Cloud Firestore** and **Realtime Database**.
+3. Publish the rules: `firestore.rules` and `database.rules.json` (console, or `firebase deploy --only firestore:rules,database`).
+4. Copy `.env.example` to `.env.local` and paste your web app config.
+5. Install and run:
    ```
    npm install
    npm run dev
    ```
-5. Open http://localhost:5173. On first run click **Download Pip** to fetch Gemini Nano (one time).
+6. Open http://localhost:5173.
 
-App Check: on localhost the app uses a debug token. Copy the token printed in the browser console into
-Firebase console > App Check > Manage debug tokens. In production set `VITE_RECAPTCHA_SITE_KEY`.
+**App Check on localhost:** the app uses a debug token. Either set `VITE_APPCHECK_DEBUG_TOKEN` in `.env.local`
+to a UUID you register in Firebase console > App Check > Manage debug tokens, or copy the token the browser
+console prints. Never add localhost to the reCAPTCHA allowed domains.
+
+## How to test it
+
+1. Open the app, click **Download Pip** (or continue with the cloud stand-in).
+2. Pick **Why things float**. Pip takes the pre-test and gets most questions wrong.
+3. Teach a short lesson that is wrong on purpose, for example "Heavy things always sink." Give Pip the exam.
+   Pip fails and quotes your lesson back to you.
+4. Read the tutor hint and the marked lines, fix the lesson, re-teach. The score line goes up.
+5. Open **Under the hood** to see which calls ran on the device and which in the cloud.
+6. Turn Wi-Fi off and reload: the app still opens, and with Nano an exam still runs on the device.
+7. Teachers: click **Teachers**, create a class, start a **Live Teach-off**, and join the code from another
+   browser profile.
 
 ## Step 0 kill test
 
-`http://localhost:5173/kill-test.html` runs the three go/no-go gates on real models:
+`/kill-test.html` runs the go/no-go gates from our plan on the real models:
 
-1. Teach Pip 5 deliberately wrong lessons. Pass if Pip follows the lesson in 4 of 5.
-2. Build 30 questions for 3 topics and probe each. Pass if 10+ survive per topic.
-3. Run the same lesson 3 times. Pass if scores stay within 1 of 12.
+1. **Wrong lessons:** teach Pip 5 deliberately wrong lessons, with the lesson-following answer at a different
+   letter each time and a no-lesson control. Pass: follows the lesson in 4 of 5, picks the wrong fact with no
+   lesson in at most 1 of 5.
+2. **Ignorance probe:** build questions for 3 topics and probe each on the device. 2b compares probe styles;
+   2c probes packs built from notes.
+3. **Stability:** the same lesson 3 times. Pass: scores within 1 of 12.
 
-## Test
+Results so far (Gemini Nano in Chrome, on-device):
+
+| Test | Result |
+| --- | --- |
+| 1. Wrong lessons | **Pass.** Followed the wrong lesson in 4 of 5; with no lesson, picked the wrong fact in 0 of 5 |
+| 2. Probe, 30 textbook questions per topic | Fail: 1, 4 and 0 of 30 survived. Nano already knows textbook facts |
+| 2b. Probe styles, 2c. Packs from notes | Pending |
+| 3. Stability | Pending |
+
+What we changed after test 2: exams built from **your own notes, a PDF or a link** ask about the source's own
+examples and results, which Nano cannot know in advance.
+
+## Tests
 
 ```
-npm test        # unit tests: majority vote, probe filter, scoring, grouping
-npm run build   # type check + production build
+npm test        # unit tests: majority vote, probe filter, scoring, grouping, tool-call parsing, leaderboard
+npm run build   # type check + production build (also writes the service worker)
 ```
-
-## Firebase products
-
-AI Logic (hybrid, all four modes), App Check (reCAPTCHA Enterprise, limited-use tokens), Authentication
-(anonymous), Cloud Firestore (persistent offline cache), Remote Config (model names, prompts, sample counts,
-feature flags), Google Analytics (`pip_call`, `teach_attempt`, `score_up`, `hint_shown`), Performance
-Monitoring (`pip_exam_on_device`, `exam_build_cloud`, `hint_cloud`), Hosting.
 
 ## License
 
