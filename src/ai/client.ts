@@ -135,6 +135,41 @@ export function runCall<T>(
   return runModel(stage, spec, prompt, (res) => parse(res.text(), spec.mime, zod), opts)
 }
 
+/**
+ * Streaming variant for one call: `onText` receives the reply as it grows. The final text is
+ * validated like runCall. If streaming fails before any text arrives, it falls back to runCall,
+ * so the result is never worse than a normal call.
+ */
+export async function runStream<T>(
+  stage: Stage,
+  spec: ModelSpec,
+  prompt: string | (string | Part)[],
+  zod: ZodType<T>,
+  onText: (soFar: string) => void,
+): Promise<CallResult<T>> {
+  if (usesCloud(spec.mode) && !spec.ownQuota) return runCall(stage, spec, prompt, zod)
+  const model = modelFor(spec)
+  const t0 = performance.now()
+  let text = ''
+  try {
+    const res = await model.generateContentStream(prompt)
+    for await (const chunk of res.stream) {
+      text += chunk.text()
+      onText(text)
+    }
+    const final = await res.response
+    const source = normalizeSource(final.inferenceSource, spec.mode)
+    const data = parse(text || final.text(), spec.mime, zod)
+    const ms = Math.round(performance.now() - t0)
+    recordCall({ stage, source, ms, ok: true })
+    track('pip_call', { source, stage, ms, streamed: true })
+    return { data, source, ms }
+  } catch (e) {
+    console.warn('[pip] stream failed, using a normal call', String(e))
+    return runCall(stage, spec, prompt, zod)
+  }
+}
+
 /** Pull the last JSON object out of free text (tool calls cannot use a response schema). */
 export function lastJson(text: string): unknown {
   const fenced = [...text.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)].map((m) => m[1]!)

@@ -62,3 +62,15 @@ describe('toFriendly', () => {
     expect(toFriendly(new Error('TypeError: Failed to fetch')).friendly).toMatch(/offline/)
   })
 })
+
+const { partialReason } = await import('./pipExam')
+
+describe('partialReason (streamed exam reason)', () => {
+  it('reads the reason while the JSON is still arriving', () => {
+    expect(partialReason('{"answer":"B","rea')).toBe('')
+    expect(partialReason('{"answer":"B","reason":"You said hea')).toBe('You said hea')
+    expect(partialReason(String.raw`{"answer":"B","reason":"You said \"heavy\" things sink.\nSo`)).toBe('You said "heavy" things sink. So')
+    expect(partialReason(String.raw`{"answer":"B","reason":"Cut at a slash \ `.trimEnd())).toBe('Cut at a slash ')
+    expect(partialReason('{"answer":"B","reason":"Done."}')).toBe('Done.')
+  })
+})

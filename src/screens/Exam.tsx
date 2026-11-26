@@ -22,6 +22,8 @@ import { cn } from '@/lib/utils'
 export function Exam() {
   const { s, d } = useApp()
   const [answers, setAnswers] = useState<ExamAnswer[]>([])
+  // Live reason while Nano writes it (first sample of each question, on device).
+  const [thinking, setThinking] = useState<{ index: number; text: string } | null>(null)
   const started = useRef(false)
   const total = s.exam.length
   const current = s.exam[answers.length]
@@ -34,7 +36,13 @@ export function Exam() {
     const lesson = s.lesson
     void (async () => {
       try {
-        const all = await runExam(lesson, s.exam, learner, (a) => setAnswers((prev) => [...prev, a]))
+        const all = await runExam(
+          lesson,
+          s.exam,
+          learner,
+          (a) => setAnswers((prev) => [...prev, a]),
+          (text, index) => setThinking({ index, text }),
+        )
         const score = scoreExam(all)
         const n = s.attempts.length + 1
         const prev = s.attempts.at(-1)?.score
@@ -148,7 +156,14 @@ export function Exam() {
                       <motion.span key={k} className="size-1.5 rounded-full bg-ink-3" animate={{ opacity: [0.2, 1, 0.2] }} transition={{ duration: 1, repeat: Infinity, delay: k * 0.15 }} />
                     ))}
                   </span>
-                  Pip is thinking. Three tries, majority wins.
+                  {thinking?.index === answers.length ? (
+                    <span className="font-display text-base italic text-ink-2">
+                      “{thinking.text}
+                      <span className="ml-0.5 inline-block h-4 w-0.5 translate-y-0.5 animate-pulse bg-ink" />”
+                    </span>
+                  ) : (
+                    'Pip is thinking. Three tries, majority wins.'
+                  )}
                 </p>
               </Card>
             </motion.div>

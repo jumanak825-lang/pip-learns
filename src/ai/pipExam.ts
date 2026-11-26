@@ -1,11 +1,11 @@
 // Pip's exam: ONLY_ON_DEVICE (or the cloud stand-in for the whole session).
 // On device: N samples per question, majority vote. Cloud stand-in: one batched call.
 // Scoring always comes from one learner; a failed call is never scored as "unsure".
-import { runCall, PipAIError } from './client'
+import { runCall, runStream, PipAIError } from './client'
 import { persona, pipAnswerBatchSchema, pipAnswerBatchZod, pipAnswerSchema, pipAnswerZod, pipExamBatchPrompt, pipExamPrompt } from './prompts'
 import { isCorrect, majorityVote, type ExamAnswer, type PipAnswer, type Question } from './scoring'
 import { learnerCloudModel, learnerMode, type Learner } from './learner'
-import { rcNumber } from '../config/remote'
+import { rcBool, rcNumber } from '../config/remote'
 import { traced } from '../firebase'
 import { sleep } from '../lib/utils'
 
@@ -15,6 +15,8 @@ export async function askPip(
   learner: Learner,
   samplesN = rcNumber('samples_per_question'),
   systemOverride?: string,
+  /** live reason text from the first sample, as Nano writes it (flag `stream_reason`) */
+  onThinking?: (reason: string) => void,
 ): Promise<ExamAnswer> {
   const spec = {
     key: 'pip_exam',
@@ -29,7 +31,14 @@ export async function askPip(
   let lastError: unknown = null
   for (let i = 0; i < samplesN; i++) {
     try {
-      const r = await runCall('pip_exam', spec, pipExamPrompt(lesson, q), pipAnswerZod)
+      const prompt = pipExamPrompt(lesson, q)
+      const r =
+        i === 0 && onThinking && rcBool('stream_reason')
+          ? await runStream('pip_exam', spec, prompt, pipAnswerZod, (soFar) => {
+              const reason = partialReason(soFar)
+              if (reason) onThinking(reason)
+            })
+          : await runCall('pip_exam', spec, prompt, pipAnswerZod)
       results.push({ answer: r.data.answer, reason: r.data.reason, source: r.source })
     } catch (e) {
       lastError = e
@@ -48,6 +57,19 @@ export async function askPip(
     reason: winner?.reason || 'I could not decide.',
     votes: vote.votes,
     inferenceSource: results[0]!.source,
+  }
+}
+
+/** The "reason" string so far from a partial JSON reply like {"answer":"B","reason":"You said hea */
+export function partialReason(json: string): string {
+  const m = json.match(/"reason"\s*:\s*"((?:[^"\\]|\\.)*)/)
+  if (!m) return ''
+  // Drop a dangling escape or half a \uXXXX at the cut, then let JSON.parse unescape the rest.
+  const raw = m[1]!.replace(/\\u[0-9a-fA-F]{0,3}$/, '').replace(/\\$/, '')
+  try {
+    return (JSON.parse(`"${raw}"`) as string).replace(/\s+/g, ' ')
+  } catch {
+    return raw.replace(/\\(.)/g, '$1')
   }
 }
 
@@ -91,6 +113,7 @@ export async function runExam(
   questions: Question[],
   learner: Learner,
   onAnswer: (a: ExamAnswer, index: number) => void,
+  onThinking?: (reason: string, index: number) => void,
 ): Promise<ExamAnswer[]> {
   if (learner === 'standin') {
     return traced('pip_exam_standin', async () => {
@@ -106,7 +129,7 @@ export async function runExam(
   return traced('pip_exam_on_device', async () => {
     const out: ExamAnswer[] = []
     for (let i = 0; i < questions.length; i++) {
-      const a = await askPip(lesson, questions[i]!, learner)
+      const a = await askPip(lesson, questions[i]!, learner, undefined, undefined, onThinking && ((r) => onThinking(r, i)))
       out.push(a)
       onAnswer(a, i)
     }

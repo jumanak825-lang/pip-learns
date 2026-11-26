@@ -10,6 +10,8 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   probe_style: 'bare',
   samples_per_question: 3,
   questions_per_exam: 12,
+  // On device, stream the first sample so Pip's reason appears as Nano writes it.
+  stream_reason: true,
   questions_to_build: 30,
   ignorance_threshold: 2,
   thinking_budget_exam: 2048,
