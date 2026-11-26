@@ -1,0 +1,9 @@
+{
+  "name": "pip-live-relay",
+  "private": true,
+  "type": "module",
+  "main": "server.mjs",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.mjs" },
+  "dependencies": { "ws": "^8.18.0" }
+}

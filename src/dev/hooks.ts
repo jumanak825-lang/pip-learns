@@ -24,6 +24,8 @@ import * as rtdbSdk from 'firebase/database'
 import { newClassCode, savePack, shareToHall } from '../lib/db'
 import { moderateLesson } from '../ai/moderate'
 import { vivaJudge, vivaQuestions } from '../ai/viva'
+import { startLiveViva } from '../ai/liveViva'
+import { liveRelayUrl } from '../lib/liveRelay'
 
 ;(globalThis as unknown as { __pip: unknown }).__pip = {
   probe,
@@ -56,5 +58,7 @@ import { vivaJudge, vivaQuestions } from '../ai/viva'
   moderateLesson,
   vivaQuestions,
   vivaJudge,
+  startLiveViva,
+  liveRelayUrl,
   newClassCode,
 }

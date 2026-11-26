@@ -32,7 +32,8 @@ export function previewState(base: State): State {
   if (!seeded) recordCall({ stage: 'hint', source: 'IN_CLOUD', ms: 1900, ok: true })
   seeded = true
   const a1 = fake(2)
-  const a2 = fake(3)
+  // /?preview=feedback&pass=1 shows a passed attempt (Hall of lessons, viva).
+  const a2 = new URLSearchParams(location.search).has('pass') ? fake(1000) : fake(3)
   return {
     ...base,
     screen,

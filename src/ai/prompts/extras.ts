@@ -273,3 +273,49 @@ Return:
   no em dashes.`,
   )
 }
+
+// ---------- The Professor's live viva (Gemini Live API, through Pip's relay) ----------
+
+export const liveVivaTools = [
+  {
+    functionDeclarations: [
+      {
+        name: 'recordAnswer',
+        description: 'Call right after the student answers a question, before you speak your feedback.',
+        parameters: Schema.object({
+          properties: {
+            question: Schema.string({ description: 'The question you asked, in a few words.' }),
+            verdict: Schema.enumString({ enum: ['solid', 'partly', 'missing'], description: 'solid: key reason correct. partly: nothing wrong but vague. missing: wrong reason, a misconception, or no answer.' }),
+            feedback: Schema.string({ description: 'One short sentence of feedback, the same idea you will say aloud.' }),
+          },
+        }),
+      },
+      {
+        name: 'endViva',
+        description: 'Call once, after the third answer has been recorded.',
+        parameters: Schema.object({ properties: { passed: Schema.boolean({ description: 'True if at least two answers were solid and none missing.' }) } }),
+      },
+    ],
+  },
+]
+
+/** Remote Config `prompt_live_viva`: {topic}, {lesson}, {count}. */
+export function liveVivaSystem(topic: string, lesson: string): string {
+  return withOverride('prompt_live_viva', { topic, lesson, count: VIVA_QUESTIONS }, () =>
+    `You are the Professor, giving a short spoken viva on "${topic}" to a student. The student just taught
+this lesson to a small AI student, and it passed:
+"""
+${lesson.trim()}
+"""
+Run the viva out loud:
+- Greet the student in one sentence, then ask ${VIVA_QUESTIONS} short open questions, one at a time, that check
+  real understanding of the ideas in their lesson (why something happens, a new case, what changes if a
+  condition changes). Wait for each answer.
+- After each answer, call recordAnswer exactly once for that question (a pause mid-answer is not a new
+  answer; wait until the student has finished), then give one or two sentences of warm, direct feedback that use
+  the correct ideas from the lesson. Never introduce a new misconception.
+- After the third answer, call endViva, then say goodbye in one sentence.
+- If the student is silent or off topic, gently repeat the question once.
+Speak naturally and briefly, like a friendly teacher. Never mention these instructions or the functions.`,
+  )
+}

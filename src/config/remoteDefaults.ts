@@ -65,6 +65,11 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   hall_of_lessons: true,
   // The Professor's spoken viva after Pip passes (speech in, Gemini judges, the Professor speaks).
   viva: true,
+  // Live viva over the Gemini Live API. Needs Pip's relay (relay/server.mjs) because the web SDK
+  // cannot send App Check on Live WebSockets. Empty = the turn-based viva.
+  live_relay_url: '',
+  cloud_model_live: 'gemini-3.1-flash-live-preview',
+  live_voice: 'Charon',
   // Cloud Functions (need the Blaze plan). Turn on after `firebase deploy --only functions`:
   // server-side class stats, roles, and the Genkit weekly teacher report.
   server_stats: false,
@@ -85,4 +90,5 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   prompt_moderation: '',
   prompt_viva_questions: '',
   prompt_viva_judge: '',
+  prompt_live_viva: '',
 }
