@@ -184,6 +184,25 @@ Answer each question on its own, like a student who only studied this lesson:
 Return "answers" with exactly ${questions.length} items, in the same order as the questions.`
 }
 
+// ---------- Photo of notes (prefer device, image input) ----------
+
+export const photoNotesSchema = Schema.object({
+  properties: { readable: Schema.boolean(), text: Schema.string() },
+})
+export const photoNotesZod = z.object({ readable: z.boolean(), text: z.string() })
+
+export function photoNotesPrompt(topic: string): string {
+  const override = rcString('prompt_photo_notes')
+  if (override) return override.replace('{topic}', topic)
+  return `This photo shows a learner's own notes about "${topic}" (handwritten, printed, or a whiteboard).
+Copy the notes into plain text:
+- Keep the learner's own words and order. Fix only obvious spelling slips.
+- Turn bullet points and arrows into short sentences, for example "heavy -> sinks" becomes "Heavy things sink."
+- Never add facts, explanations or corrections that are not in the photo, even if the notes are wrong.
+- Skip doodles, dates and page numbers.
+If the photo has no readable notes, set readable to false and text to "".`
+}
+
 // ---------- Raise hand (prefer device) ----------
 
 export const raiseHandSchema = Schema.object({

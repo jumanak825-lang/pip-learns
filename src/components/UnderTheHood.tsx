@@ -17,6 +17,7 @@ const STAGE_LABEL: Record<Stage, { label: string; mode: string }> = {
   verify_keys: { label: 'Check number answers (code execution)', mode: 'ONLY_IN_CLOUD' },
   syllabus: { label: 'Pack from link or PDF (Search, URL context)', mode: 'ONLY_IN_CLOUD' },
   tts: { label: 'Pip speaks (Gemini TTS)', mode: 'ONLY_IN_CLOUD' },
+  photo_notes: { label: 'Read a photo of notes', mode: 'PREFER_ON_DEVICE' },
   class_report: { label: 'Class report for teachers', mode: 'ONLY_IN_CLOUD' },
 }
 

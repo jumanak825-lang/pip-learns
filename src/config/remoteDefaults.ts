@@ -59,4 +59,5 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   prompt_persona: '',
   prompt_build_exam: '',
   prompt_hint: '',
+  prompt_photo_notes: '',
 }

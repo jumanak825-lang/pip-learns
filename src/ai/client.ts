@@ -42,6 +42,8 @@ export interface ModelSpec {
   generation?: Record<string, unknown>
   /** the model has its own quota (e.g. TTS), so it skips the shared per-minute pacing */
   ownQuota?: boolean
+  /** on-device session must accept images (photo of notes) */
+  imageInput?: boolean
 }
 
 const cache = new Map<string, GenerativeModel>()
@@ -50,7 +52,7 @@ const cache = new Map<string, GenerativeModel>()
 export const rawLog: { stage: Stage; source: Source; text: string }[] = []
 
 export function modelFor(spec: ModelSpec): GenerativeModel {
-  const cacheKey = JSON.stringify([spec.key, spec.mode, spec.cloudModel, spec.system ?? '', spec.thinkingBudget ?? 0, spec.temperature ?? null])
+  const cacheKey = JSON.stringify([spec.key, spec.mode, spec.cloudModel, spec.system ?? '', spec.thinkingBudget ?? 0, spec.temperature ?? null, !!spec.imageInput])
   const hit = cache.get(cacheKey)
   if (hit) return hit
   const model = getGenerativeModel(fb().ai, {
@@ -69,7 +71,9 @@ export function modelFor(spec: ModelSpec): GenerativeModel {
     },
     onDeviceParams: {
       createOptions: {
-        expectedInputs: [{ type: 'text', languages: ['en'] }],
+        expectedInputs: spec.imageInput
+          ? [{ type: 'text', languages: ['en'] }, { type: 'image' }]
+          : [{ type: 'text', languages: ['en'] }],
         expectedOutputs: [{ type: 'text', languages: ['en'] }],
         ...(spec.system
           ? { initialPrompts: [{ role: 'system', content: [{ type: 'text', value: spec.system }] }] }

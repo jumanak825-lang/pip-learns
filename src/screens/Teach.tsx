@@ -1,7 +1,11 @@
 // Screen 3: Teach. Lesson editor, voice dictation, Pip raises a hand live while you type.
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowLeft, GraduationCap, Lightbulb, Mic, MicOff } from 'lucide-react'
+import { ArrowLeft, Camera, GraduationCap, Lightbulb, Loader2, Mic, MicOff } from 'lucide-react'
+import { toast } from 'sonner'
+import { preparePhoto, readNotesPhoto } from '@/ai/photoNotes'
+import { PipAIError } from '@/ai/client'
+import { track } from '@/firebase'
 import { useApp } from '@/state'
 import { Pip, type Mood } from '@/components/Pip'
 import { Button } from '@/components/ui/button'
@@ -97,6 +101,19 @@ export function Teach() {
           <div className="flex items-center justify-between border-b border-line bg-paper-2/60 px-4 py-2">
             <span className="font-mono text-[11px] text-ink-3">lesson.txt</span>
             <div className="flex items-center gap-2">
+              {rcBool('photo_notes') && (
+                <PhotoNotes
+                  topic={s.topic}
+                  onStart={() => setMood('thinking')}
+                  onText={(t, source) => {
+                    d({ type: 'lesson', lesson: s.lesson.trim() ? `${s.lesson.trimEnd()}\n\n${t}` : t })
+                    setMood('happy')
+                    setTimeout(() => setMood('idle'), 1500)
+                    setBubble({ text: 'I read your notes. Check them and fix anything I got wrong.', source })
+                  }}
+                  onFail={() => setMood('idle')}
+                />
+              )}
               {rcBool('voice') && <Dictate onText={(t) => d({ type: 'lesson', lesson: (s.lesson + ' ' + t).trim() })} />}
             </div>
           </div>
@@ -169,6 +186,63 @@ export function Teach() {
         </div>
       </aside>
     </div>
+  )
+}
+
+// Photo of notes: camera on phones, file picker on laptops. Nano reads it on the device.
+function PhotoNotes({
+  topic,
+  onStart,
+  onText,
+  onFail,
+}: {
+  topic: string
+  onStart: () => void
+  onText: (text: string, source: Source) => void
+  onFail: () => void
+}) {
+  const [busy, setBusy] = useState(false)
+  async function pick(file: File) {
+    setBusy(true)
+    onStart()
+    try {
+      const photo = await preparePhoto(file)
+      const r = await readNotesPhoto(topic, photo)
+      const text = r.data.text.trim()
+      track('photo_notes', { source: r.source, readable: r.data.readable, words: text ? text.split(/\s+/).length : 0 })
+      if (!r.data.readable || !text) {
+        toast.error('Pip could not read any notes in that photo. Try a closer, brighter shot.')
+        onFail()
+        return
+      }
+      onText(text, r.source)
+    } catch (e) {
+      toast.error(e instanceof PipAIError ? e.friendly : 'Could not read that photo.')
+      onFail()
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <label
+      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs transition ${busy ? 'text-ink-3' : 'text-ink-2 hover:bg-paper hover:text-ink'}`}
+      aria-disabled={busy}
+    >
+      {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Camera className="size-3.5" />}
+      {busy ? 'Reading…' : 'Photo of notes'}
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/*"
+        capture="environment"
+        className="sr-only"
+        disabled={busy}
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (f) void pick(f)
+        }}
+      />
+    </label>
   )
 }
 
