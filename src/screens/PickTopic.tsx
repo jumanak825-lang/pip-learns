@@ -18,6 +18,8 @@ import { rcNumber, rcString } from '@/config/remote'
 import { findPackByClassCode, getProbe, savePack, saveProbe } from '@/lib/db'
 import { track } from '@/firebase'
 import { readMeta } from '@/lib/live'
+import { awardBadge } from '@/lib/progressStore'
+import { BadgeShelf } from '@/components/Badges'
 import { rcBool } from '@/config/remote'
 import { buildPackFromSource, MAX_NOTES, readPdf, type PdfInput } from '@/ai/syllabus'
 
@@ -90,7 +92,10 @@ export function PickTopic() {
       const qs = fromNotes
         ? (await buildPackFromSource(t, { notes: notes.trim() || undefined, pdf: pdf ?? undefined })).questions
         : await buildExam(t)
-      if (fromNotes) track('notes_pack', { pdf: !!pdf, chars: notes.trim().length })
+      if (fromNotes) {
+        track('notes_pack', { pdf: !!pdf, chars: notes.trim().length })
+        awardBadge('own-notes')
+      }
       const packId = `${s.uid ?? 'anon'}-${Date.now().toString(36)}`
       if (s.uid) {
         void savePack(packId, {
@@ -125,6 +130,7 @@ export function PickTopic() {
           d({ type: 'live', code: c })
           toast.success('You joined a Live Teach-off. Your score shows on the class board.')
           track('teachoff_join', { pack: found.id })
+          awardBadge('team-player')
         }
       }
       await prepare(found.id, found.pack.topic, found.pack.questions, c)
@@ -252,6 +258,8 @@ export function PickTopic() {
                 Join class
               </Button>
             </form>
+
+            <BadgeShelf />
           </motion.div>
         ) : (
           <motion.div

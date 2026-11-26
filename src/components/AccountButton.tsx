@@ -50,7 +50,7 @@ export function AccountButton() {
             setBusy(false)
           }
         }}
-        className="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-ink-2 hover:bg-paper-2 hover:text-ink sm:inline-flex"
+        className="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-sm whitespace-nowrap text-ink-2 hover:bg-paper-2 hover:text-ink sm:inline-flex"
       >
         <UserRound className="size-4" /> {busy ? 'Signing in…' : 'Save progress'}
       </button>

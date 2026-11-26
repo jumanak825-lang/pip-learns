@@ -12,6 +12,7 @@ import { PipAIError } from '@/ai/client'
 import { CHOICES, groupByMisconception, scoreExam, type ExamAnswer } from '@/ai/scoring'
 import { bumpClassStats, saveAttempt } from '@/lib/db'
 import { reportLiveScore } from '@/lib/live'
+import { recordExamProgress } from '@/lib/progressStore'
 import { track } from '@/firebase'
 import { hintStyle } from '@/ai/hint'
 import { rcBool } from '@/config/remote'
@@ -50,6 +51,20 @@ export function Exam() {
         // A/B Testing goal: score_up, split by the hint style the learner saw.
         if (prev !== undefined && score > prev) track('score_up', { pack: s.packId ?? '', from: prev, to: score, hint_style: hintStyle() })
         d({ type: 'attempt', attempt: { n, score, total, answers: all, lesson, hint: null } })
+        // Streaks and badges. "Fixed" = a mix-up Pip fell for last time that it no longer falls for.
+        const before = s.attempts.at(-1)
+        const tagsNow = new Set(groupByMisconception(s.exam, all).map((g) => g.tag))
+        const fixedTags = before
+          ? groupByMisconception(s.exam, before.answers).filter((g) => g.tag !== 'not-covered' && !tagsNow.has(g.tag)).length
+          : 0
+        recordExamProgress({
+          score,
+          total,
+          prevScore: prev ?? null,
+          attemptNo: n,
+          fixedTags,
+          allOnDevice: all.every((a) => a.inferenceSource === 'ON_DEVICE'),
+        })
         // Live Teach-off: push the score to the class leaderboard (Realtime Database).
         if (s.live && s.uid)
           void reportLiveScore(s.live, s.uid, score, total).catch((err) => console.warn('[pip] live score failed', String(err)))
@@ -81,14 +96,35 @@ export function Exam() {
   const voiceOn = useVoiceOn()
   const voiceAllowed = rcBool('pip_speaks') && canSpeak()
 
-  // Pip reads each answer aloud as it lands (browser voice, on-device).
+  // Pip speaks at the moments that matter. Gemini TTS has a small daily quota (10 a day on the
+  // free tier), so reading all 12 answers aloud is opt-in (Remote Config speak_each_answer).
   useEffect(() => {
-    if (!latest || !voiceAllowed) return
+    if (!latest || !voiceAllowed || !rcBool('speak_each_answer')) return
     const q = s.exam[answers.length - 1]
     const pick = latest.answer === 'unsure' ? -1 : CHOICES.indexOf(latest.answer)
     say(pick < 0 ? latest.reason : `${q?.options[pick] ?? ''}. ${latest.reason}`)
   }, [latest, voiceAllowed, answers.length, s.exam])
-  useEffect(() => hush, [])
+  useEffect(() => {
+    if (!done || !voiceAllowed || total === 0) return
+    const passed = score / total >= 0.75
+    say(
+      passed
+        ? `I got ${score} out of ${total}. I passed! Thank you for teaching me.`
+        : score === 0
+          ? `I got ${score} out of ${total}. I only know what you taught me, so let's find the gaps together.`
+          : `I got ${score} out of ${total}. Can you help me with the ones I missed?`,
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done])
+  // Leaving mid-exam silences Pip; the end-of-exam line keeps playing over the Feedback screen.
+  const doneRef = useRef(false)
+  doneRef.current = done
+  useEffect(
+    () => () => {
+      if (!doneRef.current) hush()
+    },
+    [],
+  )
   const mood = done ? (score / total >= 0.75 ? 'happy' : 'sad') : 'thinking'
 
   return (

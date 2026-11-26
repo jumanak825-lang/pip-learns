@@ -15,6 +15,7 @@ import { raiseHand } from '@/ai/raiseHand'
 import { rcBool, rcNumber } from '@/config/remote'
 import { LinesToFix } from '@/components/TutorMarks'
 import { say } from '@/lib/speak'
+import { awardBadge } from '@/lib/progressStore'
 import type { Source } from '@/lib/telemetry'
 
 export function Teach() {
@@ -110,6 +111,7 @@ export function Teach() {
                     setMood('happy')
                     setTimeout(() => setMood('idle'), 1500)
                     setBubble({ text: 'I read your notes. Check them and fix anything I got wrong.', source })
+                    awardBadge('own-notes')
                   }}
                   onFail={() => setMood('idle')}
                 />

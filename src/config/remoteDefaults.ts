@@ -42,6 +42,8 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   search_grounding: false,
   // Pip reads its answers aloud with the browser voice.
   pip_speaks: true,
+  // Read every exam answer aloud (uses many voice calls; Gemini TTS free tier is 10 a day).
+  speak_each_answer: false,
   // Gemini TTS voice for Pip; empty string = browser voice only. Falls back to the browser voice
   // offline or when the TTS quota runs out.
   cloud_model_tts: 'gemini-2.5-flash-preview-tts',

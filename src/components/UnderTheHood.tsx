@@ -34,7 +34,7 @@ export function UnderTheHood() {
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>
-        <button className="inline-flex items-center gap-2 rounded-full border border-line bg-paper px-3 py-1.5 text-sm text-ink-2 transition hover:text-ink hover:shadow-[var(--shadow-card)]">
+        <button className="inline-flex items-center gap-2 rounded-full border border-line bg-paper px-3 py-1.5 text-sm whitespace-nowrap text-ink-2 transition hover:text-ink hover:shadow-[var(--shadow-card)]">
           <Wrench className="size-3.5" />
           Under the hood
           {total > 0 && <span className="rounded-full bg-paper-2 px-1.5 font-mono text-[11px] tabular-nums">{total}</span>}

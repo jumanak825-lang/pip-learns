@@ -16,6 +16,9 @@ import { LivePresence } from './components/LivePresence'
 import { OfflinePill } from './components/OfflinePill'
 import { AccountButton } from './components/AccountButton'
 import { UpdateBanner } from './components/UpdateBanner'
+import { BadgeCelebration, StreakPill } from './components/Badges'
+import { loadProgress } from './lib/progressStore'
+import { useEffect } from 'react'
 import { cn } from './lib/utils'
 
 const STEPS: { key: Screen; label: string }[] = [
@@ -28,6 +31,10 @@ const STEPS: { key: Screen; label: string }[] = [
 export default function App() {
   const { s, d } = useApp()
   const stepIdx = STEPS.findIndex((x) => x.key === s.screen)
+  // Streaks and badges follow the signed-in user.
+  useEffect(() => {
+    if (s.uid) void loadProgress(s.uid)
+  }, [s.uid])
   return (
     <div className="flex min-h-screen flex-col">
       <UpdateBanner />
@@ -62,16 +69,12 @@ export default function App() {
 
           <div className="ml-auto flex items-center gap-2">
             <OfflinePill />
+            {s.learner && <StreakPill />}
             <LivePresence />
-            {s.learner === 'standin' && (
-              <span className="hidden rounded-full border border-cloud/30 bg-sky px-2.5 py-1 font-mono text-[11px] text-cloud sm:inline">
-                {STANDIN_LABEL}
-              </span>
-            )}
             {s.learner && s.screen !== 'teacher' && s.screen !== 'live' && (
               <button
                 onClick={() => d({ type: 'go', screen: 'teacher' })}
-                className="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-ink-2 hover:bg-paper-2 hover:text-ink sm:inline-flex"
+                className="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-sm whitespace-nowrap text-ink-2 hover:bg-paper-2 hover:text-ink sm:inline-flex"
               >
                 <GraduationCap className="size-4" /> Teachers
               </button>
@@ -80,6 +83,12 @@ export default function App() {
             {s.learner && <AccountButton />}
           </div>
         </div>
+        {/* Without Nano the whole session runs on the cloud stand-in: always labeled, on every screen. */}
+        {s.learner === 'standin' && (
+          <div className="border-t border-cloud/20 bg-sky py-1 text-center font-mono text-[11px] text-cloud">
+            {STANDIN_LABEL}
+          </div>
+        )}
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
@@ -105,6 +114,7 @@ export default function App() {
       <footer className="border-t border-line py-6 text-center text-xs text-ink-3">
         Pip learns from you. Built with Firebase AI Logic hybrid inference.
       </footer>
+      <BadgeCelebration />
       <CooldownNotice />
       <Toaster position="bottom-center" toastOptions={{ className: 'font-sans' }} />
     </div>
