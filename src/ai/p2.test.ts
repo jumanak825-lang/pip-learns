@@ -74,3 +74,18 @@ describe('partialReason (streamed exam reason)', () => {
     expect(partialReason('{"answer":"B","reason":"Done."}')).toBe('Done.')
   })
 })
+
+describe('withDeviceTimeout', () => {
+  it('turns a hung on-device call into an error, leaves cloud calls alone', async () => {
+    const { withDeviceTimeout, InferenceMode } = await import('./client')
+    vi.useFakeTimers()
+    const hung = new Promise<string>(() => undefined)
+    const p = withDeviceTimeout(InferenceMode.ONLY_ON_DEVICE, hung)
+    const check = expect(p).rejects.toThrow(/timed out/)
+    await vi.advanceTimersByTimeAsync(46_000)
+    await check
+    const cloud = withDeviceTimeout(InferenceMode.ONLY_IN_CLOUD, Promise.resolve('ok'))
+    await expect(cloud).resolves.toBe('ok')
+    vi.useRealTimers()
+  })
+})

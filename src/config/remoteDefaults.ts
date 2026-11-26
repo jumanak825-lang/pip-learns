@@ -9,6 +9,8 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   // Ignorance probe: "bare" asks Nano plainly; "persona" asks Pip (lesson-only persona) with no lesson.
   probe_style: 'bare',
   samples_per_question: 3,
+  // An on-device call that takes longer than this counts as a failed try (Nano can hang).
+  device_timeout_ms: 45000,
   questions_per_exam: 12,
   // On device, stream the first sample so Pip's reason appears as Nano writes it.
   stream_reason: true,

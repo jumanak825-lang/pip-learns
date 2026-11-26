@@ -31,9 +31,16 @@ type Phase =
   /** the pre-test found too few questions Pip does not already know */
   | { kind: 'known'; topic: string }
 
+/**
+ * Cache key for a saved pre-test: the Chrome (and so Nano) version plus the probe settings, so
+ * changing the probe style or Pip's persona in Remote Config runs a fresh pre-test.
+ */
 function nanoVersion(): string {
   const m = navigator.userAgent.match(/Chrome\/(\d+)/)
-  return `chrome-${m?.[1] ?? 'unknown'}`
+  const persona = rcString('prompt_persona')
+  let h = 0
+  for (let i = 0; i < persona.length; i++) h = (h * 31 + persona.charCodeAt(i)) | 0
+  return `chrome-${m?.[1] ?? 'unknown'}|${rcString('probe_style')}|${h.toString(36)}`
 }
 
 export function PickTopic() {

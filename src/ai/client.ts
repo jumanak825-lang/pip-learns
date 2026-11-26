@@ -154,12 +154,18 @@ export async function runStream<T>(
   const t0 = performance.now()
   let text = ''
   try {
-    const res = await model.generateContentStream(prompt)
-    for await (const chunk of res.stream) {
-      text += chunk.text()
-      onText(text)
-    }
-    const final = await res.response
+    // The timeout covers the whole stream: Nano can stall mid-reply too.
+    const final = await withDeviceTimeout(
+      spec.mode,
+      (async () => {
+        const res = await model.generateContentStream(prompt)
+        for await (const chunk of res.stream) {
+          text += chunk.text()
+          onText(text)
+        }
+        return res.response
+      })(),
+    )
     const source = normalizeSource(final.inferenceSource, spec.mode)
     const data = parse(text || final.text(), spec.mime, zod)
     const ms = Math.round(performance.now() - t0)
@@ -210,7 +216,7 @@ export async function runModel<T>(
     const t0 = performance.now()
     let source: Source = 'UNKNOWN'
     try {
-      const res = await model.generateContent(prompt)
+      const res = await withDeviceTimeout(spec.mode, model.generateContent(prompt))
       source = normalizeSource(res.response.inferenceSource, spec.mode)
       if (import.meta.env.DEV) rawLog.push({ stage, source, text: rawText(res.response).slice(0, 4000) })
       const data = read(res.response)
@@ -275,6 +281,22 @@ function rawText(r: EnhancedGenerateContentResponse): string {
   } catch (e) {
     return `(no text: ${String(e)})`
   }
+}
+
+/**
+ * On-device calls can hang without an error (seen in the kill test after ~50 minutes of calls).
+ * A stuck call becomes a normal failure, so a vote or a probe moves on instead of freezing.
+ * Cloud calls keep the SDK's own network timeouts.
+ */
+export function withDeviceTimeout<T>(mode: Mode, p: Promise<T>): Promise<T> {
+  const onDevice = mode === InferenceMode.ONLY_ON_DEVICE || (mode === InferenceMode.PREFER_ON_DEVICE && nanoReady())
+  if (!onDevice) return p
+  const ms = rcNumber('device_timeout_ms')
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`on-device call timed out after ${Math.round(ms / 1000)}s`)), ms)
+  })
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer))
 }
 
 /** SDK reports "on_device" / "in_cloud"; the UI and Analytics use ON_DEVICE / IN_CLOUD. */
