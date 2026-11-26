@@ -1,6 +1,7 @@
 // Build a class pack from a source: ONLY_IN_CLOUD.
 // - Syllabus link: URL context reads the page. Flag `syllabus_link`.
-//   Optional Google Search grounding checks facts (flag `search_grounding`, needs a paid plan).
+//   Facts are checked against Wikipedia for free (flag `wiki_facts`, src/ai/wikiFacts.ts), or with
+//   Google Search grounding (flag `search_grounding`, needs the Blaze plan).
 //   Google requires showing the Search suggestions it returns.
 // - PDF: sent inline as a document part. Flag `pdf_packs`.
 import type { Part } from 'firebase/ai'
@@ -9,6 +10,7 @@ import { examSchema, examZod, MAX_NOTES, SOURCE_JSON_TAIL, sourcePrompt } from '
 import { finishExam } from './buildExam'
 import type { Question } from './scoring'
 import { rcBool, rcNumber, rcString } from '../config/remote'
+import { wikiBlock, wikiFacts, type WikiFacts } from './wikiFacts'
 
 export { MAX_NOTES }
 
@@ -74,8 +76,10 @@ export async function buildPackFromSource(
   // Link: URL context reads the page. Google Search grounding (flag `search_grounding`) also
   // checks facts, but needs a paid plan, so if it fails the build retries with the link alone.
   // Tools cannot be combined with a response schema: the JSON comes back as text, checked with zod.
+  // Free plan: Wikipedia reference facts stand in for Search grounding (flag `wiki_facts`).
   const withSearch = rcBool('search_grounding')
-  const run = (search: boolean) =>
+  const wikiFor = async (): Promise<WikiFacts | null> => (rcBool('wiki_facts') ? wikiFacts(topic) : null)
+  const run = (search: boolean, wiki: WikiFacts | null = null) =>
     runModel(
       'syllabus',
       {
@@ -86,7 +90,7 @@ export async function buildPackFromSource(
         thinkingBudget: rcNumber('thinking_budget_exam'),
         tools: search ? [{ urlContext: {} }, { googleSearch: {} }] : [{ urlContext: {} }],
       },
-      [sourcePrompt(topic, count, { url, pdfName: pdf?.name ?? null, notes, search }) + SOURCE_JSON_TAIL, ...pdfPart],
+      [sourcePrompt(topic, count, { url, pdfName: pdf?.name ?? null, notes, search }) + (wiki ? wikiBlock(wiki) : '') + SOURCE_JSON_TAIL, ...pdfPart],
       (res) => {
         const exam = examZod.parse(lastJson(res.text()))
         const meta = res.candidates?.[0]?.groundingMetadata
@@ -98,16 +102,17 @@ export async function buildPackFromSource(
           seen.add(uri)
           sources.push({ uri, title: c.web?.title || c.web?.domain || uri })
         }
+        for (const w of wiki?.sources ?? []) if (!seen.has(w.uri)) sources.push(w)
         return { exam, sources: sources.slice(0, 6), searchHtml: meta?.searchEntryPoint?.renderedContent ?? null }
       },
     )
   let data
   try {
-    data = (await run(withSearch)).data
+    data = (await run(withSearch, withSearch ? null : await wikiFor())).data
   } catch (e) {
     if (!withSearch) throw e
-    console.warn('[pip] search grounding failed, using the link alone', String(e))
-    data = (await run(false)).data
+    console.warn('[pip] search grounding failed, using the link and Wikipedia facts', String(e))
+    data = (await run(false, await wikiFor())).data
   }
   return { questions: await finishExam(topic, data.exam.questions), sources: data.sources, searchHtml: data.searchHtml }
 }

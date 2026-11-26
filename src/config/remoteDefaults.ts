@@ -43,6 +43,8 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   notes_packs: true,
   // Google Search grounding for link packs. Off: the free plan has no Search grounding quota.
   search_grounding: false,
+  // Free stand-in for Search grounding: Wikipedia intro facts check the answer keys of link packs.
+  wiki_facts: true,
   // Pip reads its answers aloud with the browser voice.
   pip_speaks: true,
   // Read every exam answer aloud (uses many voice calls; Gemini TTS free tier is 10 a day).

@@ -16,7 +16,7 @@ const STAGE_LABEL: Record<Stage, { label: string; mode: string }> = {
   hint: { label: 'Tutor hint', mode: 'PREFER_IN_CLOUD' },
   tutor_tools: { label: 'Tutor marks lines (function calling)', mode: 'ONLY_IN_CLOUD' },
   verify_keys: { label: 'Check number answers (code execution)', mode: 'ONLY_IN_CLOUD' },
-  syllabus: { label: 'Pack from link or PDF (Search, URL context)', mode: 'ONLY_IN_CLOUD' },
+  syllabus: { label: 'Pack from link or PDF (URL context, Wikipedia facts)', mode: 'ONLY_IN_CLOUD' },
   tts: { label: 'Pip speaks (Gemini TTS)', mode: 'ONLY_IN_CLOUD' },
   photo_notes: { label: 'Read a photo of notes', mode: 'PREFER_ON_DEVICE' },
   pip_head: { label: "Inside Pip's head", mode: 'PREFER_ON_DEVICE' },
