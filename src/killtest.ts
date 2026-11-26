@@ -215,7 +215,7 @@ $('t2c').onclick = async () => {
   log('Same pass bar as 2b: 8 of 15 survive. One real topic with class-specific details, two made-up ones.')
   const table: string[] = []
   for (const style of ['bare', 'persona'] as const) {
-    log(`\n-- ${style === 'bare' ? 'bare probe' : 'probe as Pip (default persona)'} --`)
+    log(`\n-- ${style === 'bare' ? 'bare probe' : `probe as Pip (${$<HTMLSelectElement>('persona').value} persona)`} --`)
     const counts: number[] = []
     for (const n of NOTES) {
       try {
@@ -236,7 +236,7 @@ $('t2c').onclick = async () => {
             // optional cache
           }
         }
-        const r = await probeOnDevice(qs, { style, system: PERSONA_DEFAULT }, (d, t) => {
+        const r = await probeOnDevice(qs, { style, system: system() }, (d, t) => {
           if (d % 15 === 0) log(`  ${n.topic}: probe ${d}/${t}`)
         })
         counts.push(r.survivors.length)
