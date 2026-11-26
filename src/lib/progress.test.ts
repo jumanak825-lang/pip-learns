@@ -76,3 +76,4 @@ describe('Pip forgets', async () => {
     expect(fadingTopics(p, t0 + DAY).map((x) => x.packId)).toEqual(['b', 'a'])
   })
 })
+

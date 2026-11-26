@@ -185,3 +185,25 @@ export function hush(): void {
   stopAudio()
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel()
 }
+
+/**
+ * The Professor (viva) speaks with the browser voice: a lower, slower voice that is clearly not Pip,
+ * and it keeps Gemini TTS's small daily quota for Pip. Resolves when the line has been spoken.
+ */
+export function professorSay(text: string): Promise<void> {
+  return new Promise((resolve) => {
+    if (!on || typeof window === 'undefined' || !('speechSynthesis' in window) || !text.trim()) return resolve()
+    hush()
+    const u = new SpeechSynthesisUtterance(text)
+    const voices = window.speechSynthesis.getVoices().filter((v) => v.lang.startsWith('en'))
+    const v = voices.find((x) => /male|david|mark|guy|daniel|george/i.test(x.name) && !/female/i.test(x.name)) ?? voices[0]
+    if (v) u.voice = v
+    u.rate = 0.95
+    u.pitch = 0.8
+    u.onend = () => resolve()
+    u.onerror = () => resolve()
+    window.speechSynthesis.speak(u)
+    // Some voices never fire onend; do not leave the viva waiting.
+    setTimeout(resolve, Math.min(20_000, 1500 + text.length * 90))
+  })
+}

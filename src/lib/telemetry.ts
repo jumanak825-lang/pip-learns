@@ -15,6 +15,7 @@ export type Stage =
   | 'photo_notes'
   | 'pip_head'
   | 'moderation'
+  | 'viva'
   | 'class_report'
 
 export interface CallRecord {
@@ -54,7 +55,7 @@ export interface Summary {
 }
 
 export function summarize(list: CallRecord[]): Summary {
-  const stages: Stage[] = ['build_exam', 'probe', 'pip_exam', 'raise_hand', 'hint', 'tutor_tools', 'verify_keys', 'syllabus', 'tts', 'class_report', 'photo_notes', 'pip_head', 'moderation']
+  const stages: Stage[] = ['build_exam', 'probe', 'pip_exam', 'raise_hand', 'hint', 'tutor_tools', 'verify_keys', 'syllabus', 'tts', 'class_report', 'photo_notes', 'pip_head', 'moderation', 'viva']
   const byStage = Object.fromEntries(stages.map((s) => [s, { device: 0, cloud: 0 }])) as Summary['byStage']
   let dMs = 0
   let cMs = 0

@@ -63,6 +63,8 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   pip_forgets: true,
   // Hall of lessons: share a lesson that made Pip pass, after an AI moderation check.
   hall_of_lessons: true,
+  // The Professor's spoken viva after Pip passes (speech in, Gemini judges, the Professor speaks).
+  viva: true,
   // Cloud Functions (need the Blaze plan). Turn on after `firebase deploy --only functions`:
   // server-side class stats, roles, and the Genkit weekly teacher report.
   server_stats: false,
@@ -81,4 +83,6 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   prompt_tts: '',
   prompt_pip_head: '',
   prompt_moderation: '',
+  prompt_viva_questions: '',
+  prompt_viva_judge: '',
 }

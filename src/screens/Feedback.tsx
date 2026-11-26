@@ -12,6 +12,7 @@ import { tutorTools } from '@/ai/tutorTools'
 import { MarkedLesson, PracticeCard } from '@/components/TutorMarks'
 import { PipHead } from '@/components/PipHead'
 import { ShareToHall } from '@/components/ShareToHall'
+import { Viva } from '@/components/Viva'
 import { rcBool } from '@/config/remote'
 import { CHOICES, groupByMisconception, humanTag } from '@/ai/scoring'
 import type { Source } from '@/lib/telemetry'
@@ -126,6 +127,8 @@ export function Feedback() {
           <Loader2 className="size-3.5 animate-spin" /> The tutor is marking lines in your lesson…
         </p>
       )}
+
+      {passed && rcBool('viva') && <Viva topic={s.topic} lesson={attempt.lesson} />}
 
       {passed && rcBool('hall_of_lessons') && <ShareToHall lesson={attempt.lesson} score={attempt.score} total={attempt.total} />}
 

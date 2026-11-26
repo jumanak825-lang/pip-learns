@@ -45,6 +45,7 @@ export const BADGES: BadgeInfo[] = [
   { id: 'streak-3', name: '3-day streak', how: 'Taught Pip 3 days in a row', icon: 'flame' },
   { id: 'streak-7', name: '7-day streak', how: 'Taught Pip 7 days in a row', icon: 'flame' },
   { id: 'team-player', name: 'Team player', how: 'Joined a Live Teach-off', icon: 'users' },
+  { id: 'viva', name: 'Viva passed', how: 'Answered the Professor out loud and passed', icon: 'star' },
 ]
 
 export const badgeInfo = (id: string): BadgeInfo | undefined => BADGES.find((b) => b.id === id)

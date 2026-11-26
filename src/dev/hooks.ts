@@ -23,6 +23,7 @@ import { classReport } from '../ai/classReport'
 import * as rtdbSdk from 'firebase/database'
 import { newClassCode, savePack, shareToHall } from '../lib/db'
 import { moderateLesson } from '../ai/moderate'
+import { vivaJudge, vivaQuestions } from '../ai/viva'
 
 ;(globalThis as unknown as { __pip: unknown }).__pip = {
   probe,
@@ -53,5 +54,7 @@ import { moderateLesson } from '../ai/moderate'
   savePack,
   shareToHall,
   moderateLesson,
+  vivaQuestions,
+  vivaJudge,
   newClassCode,
 }

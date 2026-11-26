@@ -20,6 +20,7 @@ const STAGE_LABEL: Record<Stage, { label: string; mode: string }> = {
   photo_notes: { label: 'Read a photo of notes', mode: 'PREFER_ON_DEVICE' },
   pip_head: { label: "Inside Pip's head", mode: 'PREFER_ON_DEVICE' },
   moderation: { label: 'Hall of lessons check', mode: 'ONLY_IN_CLOUD' },
+  viva: { label: "Professor's viva", mode: 'ONLY_IN_CLOUD' },
   class_report: { label: 'Class report for teachers', mode: 'ONLY_IN_CLOUD' },
 }
 

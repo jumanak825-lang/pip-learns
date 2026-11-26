@@ -213,3 +213,63 @@ Allow it (ok true) only if all of these hold:
 If not allowed, "reason" is one short, kind sentence telling the student what to change. If allowed, "reason" is "".`,
   )
 }
+
+// ---------- The Professor's viva (cloud) ----------
+// A spoken exam for the learner after Pip passes. The Gemini Live API cannot be used from the web
+// while App Check is enforced (the web SDK sends no App Check token on the live WebSocket), so the
+// viva is turn based: speech recognition in, Gemini judges, the Professor speaks.
+
+export const VIVA_QUESTIONS = 3
+
+export const vivaQuestionsSchema = Schema.object({
+  properties: { questions: Schema.array({ items: Schema.string() }) },
+})
+export const vivaQuestionsZod = z.object({ questions: z.array(z.string().min(8)).min(1) })
+
+/** Remote Config `prompt_viva_questions`: {topic}, {lesson}, {count}. */
+export function vivaQuestionsPrompt(topic: string, lesson: string): string {
+  return withOverride('prompt_viva_questions', { topic, lesson, count: VIVA_QUESTIONS }, () =>
+    `You are a friendly but sharp professor giving a short spoken viva on "${topic}". The student just taught
+this lesson to a small AI student, and it passed:
+"""
+${lesson.trim()}
+"""
+Ask ${VIVA_QUESTIONS} short open questions, each under 20 words, that check the student truly understands the
+ideas in their lesson: why something happens, a new case to apply the rule to, or what would change if a
+condition changed. Questions must be answerable in one or two spoken sentences. No yes or no questions.
+No em dashes.`,
+  )
+}
+
+export const vivaVerdicts = ['solid', 'partly', 'missing'] as const
+export const vivaJudgeSchema = Schema.object({
+  properties: {
+    verdict: Schema.enumString({ enum: [...vivaVerdicts] }),
+    feedback: Schema.string(),
+  },
+  propertyOrdering: ['verdict', 'feedback'],
+})
+export const vivaJudgeZod = z.object({ verdict: z.enum(vivaVerdicts), feedback: z.string().min(3) })
+
+/** Remote Config `prompt_viva_judge`: {topic}, {lesson}, {question}, {answer}. */
+export function vivaJudgePrompt(topic: string, question: string, answer: string, lesson = ''): string {
+  const context = lesson.trim() ? `\nThe student's own lesson, for context:\n"""\n${lesson.trim()}\n"""\n` : ''
+  return withOverride('prompt_viva_judge', { topic, lesson, question, answer }, () =>
+    `You are a professor giving a spoken viva on "${topic}". The answer was spoken aloud and transcribed by
+speech recognition, so ignore small transcription slips.
+${context}
+QUESTION: ${question}
+ANSWER: ${answer.trim() || '(no answer)'}
+
+Return:
+- verdict:
+  - "solid": the answer gives the key reason correctly.
+  - "partly": nothing in it is wrong, but it leaves out or is vague about the key reason.
+  - "missing": it is empty, off the point, or states a wrong reason or a misconception (for example
+    "flat clay is lighter"). A wrong reason is "missing" even if part of the answer is related.
+- feedback: one or two short spoken sentences to the student. Say what was good, and if needed name the
+  missing idea in plain words. Only use correct ideas that match the student's lesson where it is right;
+  never introduce a new explanation the lesson does not need (for example "trapped air"). Warm, direct,
+  no em dashes.`,
+  )
+}
