@@ -4,6 +4,17 @@
   "type": "module",
   "main": "server.mjs",
   "engines": { "node": ">=20" },
-  "scripts": { "start": "node server.mjs" },
-  "dependencies": { "ws": "^8.18.0" }
+  "scripts": {
+    "start": "node server.mjs",
+    "jobs": "node jobs/daily.mjs",
+    "test": "node --test test/shared.test.mjs"
+  },
+  "dependencies": {
+    "@genkit-ai/google-genai": "1.44.0",
+    "@google-cloud/bigquery": "^8.1.1",
+    "firebase-admin": "14.5.1",
+    "genkit": "1.44.0",
+    "nodemailer": "^7.0.10",
+    "ws": "^8.18.0"
+  }
 }

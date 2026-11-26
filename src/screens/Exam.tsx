@@ -11,6 +11,7 @@ import { runExam } from '@/ai/pipExam'
 import { PipAIError } from '@/ai/client'
 import { CHOICES, groupByMisconception, scoreExam, type ExamAnswer } from '@/ai/scoring'
 import { bumpClassStats, saveAttempt } from '@/lib/db'
+import { callServer, serverStatus } from '@/lib/server'
 import { reportLiveScore } from '@/lib/live'
 import { recordExamProgress } from '@/lib/progressStore'
 import { track } from '@/firebase'
@@ -69,19 +70,36 @@ export function Exam() {
         if (s.live && s.uid)
           void reportLiveScore(s.live, s.uid, score, total).catch((err) => console.warn('[pip] live score failed', String(err)))
         if (s.uid && s.packId) {
-          void saveAttempt({
-            uid: s.uid,
-            packId: s.packId,
-            lesson,
-            score,
-            answers: all.map(({ qid, answer, correct, inferenceSource }) => ({ qid, answer, correct, inferenceSource })),
-            hint: null,
-            ...(rcBool('server_stats') ? { serverStats: true } : {}),
-          }).catch((err) => console.warn('[pip] could not save attempt', String(err)))
-          if (s.classCode && !rcBool('server_stats')) {
+          const uid = s.uid
+          const packId = s.packId
+          const classCode = s.classCode
+          const clientStats = () => {
+            if (!classCode) return
             const tags = groupByMisconception(s.exam, all).map((g) => g.tag)
-            void bumpClassStats(s.classCode, s.packId, tags).catch((err) => console.warn('[pip] could not update class stats', String(err)))
+            void bumpClassStats(classCode, packId, tags).catch((err) => console.warn('[pip] could not update class stats', String(err)))
           }
+          void (async () => {
+            const id = await saveAttempt({
+              uid,
+              packId,
+              lesson,
+              score,
+              answers: all.map(({ qid, answer, correct, inferenceSource }) => ({ qid, answer, correct, inferenceSource })),
+              hint: null,
+            }).catch((err) => {
+              console.warn('[pip] could not save attempt', String(err))
+              return null
+            })
+            if (!classCode) return
+            // Class packs: Pip's server counts the stats once (and embeds the lesson for vector
+            // search) when it is configured; otherwise the client adds its counters as before.
+            const server = id && navigator.onLine ? (await serverStatus()).admin : false
+            if (!server) return clientStats()
+            await callServer('/api/attempt', { attemptId: id }).catch((err) => {
+              console.warn('[pip] server stats failed, counting on the client', String(err))
+              clientStats()
+            })
+          })()
         }
         setTimeout(() => d({ type: 'go', screen: 'feedback' }), 1400)
       } catch (e) {
@@ -93,6 +111,10 @@ export function Exam() {
 
   const latest = answers.at(-1)
   const score = scoreExam(answers)
+  // Wake Pip's server (free instances sleep) while the exam runs, for class stats at the end.
+  useEffect(() => {
+    if (s.classCode) void serverStatus()
+  }, [s.classCode])
   const voiceOn = useVoiceOn()
   const voiceAllowed = rcBool('pip_speaks') && canSpeak()
 

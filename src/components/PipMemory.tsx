@@ -5,6 +5,7 @@ import { RotateCcw } from 'lucide-react'
 import { FORGETTING, fadingTopics, stabilityDays } from '@/lib/progress'
 import { useProgress } from '@/lib/progressStore'
 import { Pip } from './Pip'
+import { PushToggle } from './PushToggle'
 import { Eyebrow } from './ui/card'
 import { cn } from '@/lib/utils'
 
@@ -29,6 +30,9 @@ export function PipMemory({ onReteach, busy }: { onReteach: (packId: string, top
               ? `Pip is forgetting ${fading.length === 1 ? `"${fading[0]!.m.topic}"` : `${fading.length} topics`}. A quick re-teach brings it back, and it lasts longer each time.`
               : 'Pip remembers what you taught. Memories fade over days, so come back and re-teach.'}
           </p>
+          <div className="mt-2">
+            <PushToggle />
+          </div>
         </div>
       </div>
       <ul className="mt-4 grid gap-2 sm:grid-cols-2">

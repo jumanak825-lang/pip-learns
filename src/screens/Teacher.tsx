@@ -16,6 +16,8 @@ import { getClassStats, myPacks, newClassCode, savePack, type PackDoc } from '@/
 import { startTeachoff } from '@/lib/live'
 import { ClassReport } from '@/components/ClassReport'
 import { getFunctions, httpsCallable } from 'firebase/functions'
+import { callServer, serverStatus } from '@/lib/server'
+import { SimilarExplanations } from '@/components/SimilarExplanations'
 import { fb, track } from '@/firebase'
 
 export function Teacher() {
@@ -47,12 +49,18 @@ export function Teacher() {
     void load()
   }, [load])
 
-  // Cloud Functions: mark this user as a teacher (custom claim). Only once Functions are deployed.
+  // Mark this user as a teacher (custom claim): Cloud Functions on Blaze, or Pip's server on the free plan.
   useEffect(() => {
-    if (!s.uid || !rcBool('functions_enabled')) return
-    void httpsCallable(getFunctions(fb().app, 'us-central1'), 'setRole')({ role: 'teacher' }).catch((e) =>
-      console.warn('[pip] setRole failed', String(e)),
-    )
+    if (!s.uid) return
+    if (rcBool('functions_enabled')) {
+      void httpsCallable(getFunctions(fb().app, 'us-central1'), 'setRole')({ role: 'teacher' }).catch((e) =>
+        console.warn('[pip] setRole failed', String(e)),
+      )
+      return
+    }
+    void serverStatus().then((st) => {
+      if (st.admin) void callServer('/api/role', { role: 'teacher' }).catch((e) => console.warn('[pip] setRole failed', String(e)))
+    })
   }, [s.uid])
 
   const selected = packs.find((p) => p.id === sel)
@@ -253,6 +261,8 @@ export function Teacher() {
               {search?.packId === selected.id && <SearchSuggestions html={search.html} className="mt-3" />}
 
               {rcBool('class_report') && <ClassReport topic={selected.pack.topic} packId={selected.id} stats={stats} />}
+
+              {rcBool('similar_lessons') && <SimilarExplanations packId={selected.id} total={Object.values(stats).reduce((a, b) => a + b, 0)} />}
 
               <Eyebrow className="mt-8 mb-3">Misconception heatmap</Eyebrow>
               {entries.length === 0 ? (

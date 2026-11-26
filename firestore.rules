@@ -67,6 +67,26 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
+    // Opt-in notes photos (free-plan stand-in for Cloud Storage): owner only, small JPEGs.
+    match /uploads/{id} {
+      allow read, delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'topic', 'kind', 'mime', 'data', 'width', 'height', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.kind == 'notes-photo'
+        && request.resource.data.mime == 'image/jpeg'
+        && request.resource.data.data is string && request.resource.data.data.size() <= 700000
+        && request.resource.data.topic is string && request.resource.data.topic.size() <= 120
+        && request.resource.data.width is int && request.resource.data.height is int
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+    }
+
+    // Written only by Pip's server and jobs (Admin SDK): lesson embeddings for vector search,
+    // once-only markers for class stats. No client access.
+    match /embeddings/{id} { allow read, write: if false; }
+    match /statsDone/{id} { allow read, write: if false; }
+
     match /attempts/{attemptId} {
       allow read: if isOwner(resource.data.uid);
       allow create: if signedIn()

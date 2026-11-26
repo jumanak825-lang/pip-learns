@@ -1,0 +1,46 @@
+# Pip's daily jobs: "Pip forgets" push reminders, BigQuery export, and the Monday teacher report.
+# Free stand-in for scheduled Cloud Functions (which need the Blaze plan).
+# Secrets (repo Settings > Secrets and variables > Actions), never committed:
+#   FIREBASE_SERVICE_ACCOUNT  the service account JSON key (required)
+#   GEMINI_API_KEY            free key from AI Studio (teacher reports)
+#   SMTP_URL                  optional, e.g. smtps://user:app-password@smtp.gmail.com:465 (report emails)
+name: Pip daily jobs
+
+on:
+  schedule:
+    - cron: '0 13 * * *' # 13:00 UTC, every day
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'push, bigquery, report or all'
+        default: all
+      force_report:
+        description: 'Run the teacher report even if it is not Monday (1 = yes)'
+        default: '0'
+
+permissions:
+  contents: read
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: relay/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Run jobs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SMTP_URL: ${{ secrets.SMTP_URL }}
+          FORCE_REPORT: ${{ github.event.inputs.force_report || '0' }}
+        run: node jobs/daily.mjs ${{ github.event.inputs.job || 'all' }}

@@ -80,6 +80,15 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   // Teacher class report through Firebase AI Logic (works on the free plan).
   class_report: true,
   functions_enabled: false,
+  // Pip's server on Render (relay/): roles, class stats, vector search. Empty = the Live relay's host.
+  server_url: '',
+  // Teachers: group the class's lessons by meaning (embeddings + Firestore vector search).
+  similar_lessons: true,
+  // Pip forgets: web push reminders (FCM). Needs vapid_key (Firebase console, Cloud Messaging).
+  push_reminders: true,
+  vapid_key: '',
+  // Opt-in: keep a copy of a notes photo in your account (Firestore, up to about 700 KB).
+  save_uploads: true,
   // Prompt overrides: empty string means "use the built-in prompt".
   prompt_persona: '',
   prompt_build_exam: '',

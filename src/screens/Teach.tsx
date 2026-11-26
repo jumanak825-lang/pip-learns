@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/button'
 import { Card, Eyebrow, Kbd } from '@/components/ui/card'
 import { SourceBadge } from '@/components/SourceBadge'
 import { ExtensionClips } from '@/components/ExtensionClips'
+import { SavedPhotos } from '@/components/SavedPhotos'
+import { savePhoto } from '@/lib/uploads'
 import { raiseHand } from '@/ai/raiseHand'
 import { rcBool, rcNumber } from '@/config/remote'
 import { LinesToFix } from '@/components/TutorMarks'
@@ -33,6 +35,7 @@ export function Teach() {
   const editor = useRef<HTMLTextAreaElement>(null)
   const sourceNotes = PACKS.find((p) => p.id === s.packId)?.notes ?? null
   const round = s.attempts.length + 1
+  const [photosVersion, setPhotosVersion] = useState(0)
 
   // Raise hand: debounce while typing, skip short or unchanged lessons.
   useEffect(() => {
@@ -105,6 +108,8 @@ export function Teach() {
           />
         )}
 
+        {s.uid && rcBool('save_uploads') && <SavedPhotos uid={s.uid} topic={s.topic} version={photosVersion} />}
+
         <ExtensionClips onAdd={(t) => d({ type: 'lesson', lesson: s.lesson.trim() ? `${s.lesson.trimEnd()}\n\n${t}` : t })} />
 
         <Card className="mt-6 overflow-hidden">
@@ -115,12 +120,30 @@ export function Teach() {
                 <PhotoNotes
                   topic={s.topic}
                   onStart={() => setMood('thinking')}
-                  onText={(t, source) => {
+                  onText={(t, source, photo) => {
                     d({ type: 'lesson', lesson: s.lesson.trim() ? `${s.lesson.trimEnd()}\n\n${t}` : t })
                     setMood('happy')
                     setTimeout(() => setMood('idle'), 1500)
                     setBubble({ text: 'I read your notes. Check them and fix anything I got wrong.', source })
                     awardBadge('own-notes')
+                    // Opt-in: keep a copy of the photo in the learner's account.
+                    const uid = s.uid
+                    if (uid && rcBool('save_uploads')) {
+                      toast('Keep a copy of this photo with your lessons?', {
+                        duration: 10_000,
+                        action: {
+                          label: 'Keep',
+                          onClick: () =>
+                            void savePhoto(uid, s.topic, photo).then(
+                              () => {
+                                toast.success('Photo saved to your account.')
+                                setPhotosVersion((v) => v + 1)
+                              },
+                              (e: unknown) => toast.error(e instanceof Error ? e.message : 'Could not save the photo.'),
+                            ),
+                        },
+                      })
+                    }
                   }}
                   onFail={() => setMood('idle')}
                 />
@@ -232,7 +255,7 @@ function PhotoNotes({
 }: {
   topic: string
   onStart: () => void
-  onText: (text: string, source: Source) => void
+  onText: (text: string, source: Source, photo: string) => void
   onFail: () => void
 }) {
   const [busy, setBusy] = useState(false)
@@ -249,7 +272,7 @@ function PhotoNotes({
         onFail()
         return
       }
-      onText(text, r.source)
+      onText(text, r.source, photo.data)
     } catch (e) {
       toast.error(e instanceof PipAIError ? e.friendly : 'Could not read that photo.')
       onFail()

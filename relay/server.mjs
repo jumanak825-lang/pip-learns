@@ -8,6 +8,7 @@
 // URL), so they never appear in request logs.
 import http from 'node:http'
 import { WebSocket, WebSocketServer } from 'ws'
+import { handleApi } from './lib/api.mjs'
 
 const PORT = Number(process.env.PORT || 8080)
 const UPSTREAM = 'wss://firebasevertexai.googleapis.com/ws/google.firebase.vertexai.v1beta.GenerativeService/BidiGenerateContent'
@@ -43,6 +44,15 @@ function describe(dir, data) {
 }
 
 const server = http.createServer((req, res) => {
+  // /api/*: roles, class stats, vector search, reports (lib/api.mjs). Needs FIREBASE_SERVICE_ACCOUNT.
+  if (req.url?.startsWith('/api/')) {
+    handleApi(req, res, ALLOWED_ORIGINS).catch((e) => {
+      console.error('[pip] api crash', e.message)
+      if (!res.headersSent) res.writeHead(500)
+      res.end()
+    })
+    return
+  }
   res.writeHead(req.url === '/healthz' ? 200 : 404, { 'content-type': 'text/plain' })
   res.end(req.url === '/healthz' ? 'ok' : 'not found')
 })

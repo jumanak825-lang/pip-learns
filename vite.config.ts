@@ -57,6 +57,27 @@ self.addEventListener('fetch', (e) => {
   }
   e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req)))
 })
+// "Pip forgets" reminders (FCM web push, data-only; sent by relay/jobs/daily.mjs).
+self.addEventListener('push', (e) => {
+  let p = {}
+  try { p = e.data ? e.data.json() : {} } catch {}
+  const d = p.data || p.notification || {}
+  e.waitUntil(self.registration.showNotification(d.title || 'Pip', {
+    body: d.body || 'Pip is forgetting. A quick re-teach brings it back.',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: 'pip-forgets',
+    data: { link: d.link || '/' },
+  }))
+})
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  const link = (e.notification.data && e.notification.data.link) || '/'
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => new URL(c.url).origin === self.location.origin)
+    return open ? open.focus() : self.clients.openWindow(link)
+  }))
+})
 `
 }
 
