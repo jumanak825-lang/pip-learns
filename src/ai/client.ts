@@ -44,6 +44,8 @@ export interface ModelSpec {
   ownQuota?: boolean
   /** on-device session must accept images (photo of notes) */
   imageInput?: boolean
+  /** one attempt only: no 429 waits, no retry (the caller has its own fallback, e.g. Pip's voice) */
+  failFast?: boolean
 }
 
 const cache = new Map<string, GenerativeModel>()
@@ -243,6 +245,13 @@ export async function runModel<T>(
     return f
   }
   const run = async () => {
+    if (spec.failFast) {
+      try {
+        return await attempt()
+      } catch (e) {
+        throw fail(e)
+      }
+    }
     try {
       return await withRateWaits()
     } catch (first) {

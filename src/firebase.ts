@@ -89,10 +89,12 @@ export function fb(): Services {
     })
   }
 
-  // AI Logic with limited-use App Check tokens (replay protection).
-  const ai = getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true })
 
   const auth = getAuth(app)
+  // AI Logic after Auth: the AI service picks up Auth when it is created, and only then sends the
+  // user's ID token. AI Logic's authenticated-users mode rejects calls without it (401).
+  // Limited-use App Check tokens give replay protection.
+  const ai = getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true })
   const db = initializeFirestore(app, {
     localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
   })

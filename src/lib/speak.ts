@@ -77,6 +77,8 @@ function geminiClip(text: string): Promise<Float32Array> {
       cloudModel: rcString('cloud_model_tts'),
       mime: 'text/plain',
       ownQuota: true,
+      // Quota out or offline: fall back to the browser voice at once instead of waiting.
+      failFast: true,
       generation: {
         responseModalities: ['AUDIO'],
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: rcString('tts_voice') || 'Puck' } } },
