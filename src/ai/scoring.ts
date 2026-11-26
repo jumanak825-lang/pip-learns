@@ -106,6 +106,30 @@ export function pickExam(survivors: Question[], n: number): Question[] {
   return survivors.slice(0, n)
 }
 
+/** Smallest exam worth taking. */
+export const MIN_EXAM = 4
+
+/**
+ * Build the exam from the pre-test. Strict survivors (missed in at least `minMisses` tries) come
+ * first. If there are too few, add questions Pip missed at least once, hardest first, and report
+ * how many were added so the UI can say so. Questions Pip got right every time are never used.
+ */
+export function examFromProbe(
+  questions: Question[],
+  samplesById: Record<string, PipAnswer[]>,
+  n: number,
+  minMisses = 2,
+): { exam: Question[]; partlyKnown: number } {
+  const misses = (q: Question) => (samplesById[q.id] ?? []).filter((a) => a !== indexToChoice(q.correct)).length
+  const strict = questions.filter((q) => misses(q) >= minMisses)
+  if (strict.length >= Math.min(n, MIN_EXAM * 2)) return { exam: strict.slice(0, n), partlyKnown: 0 }
+  const extra = questions
+    .filter((q) => misses(q) >= 1 && misses(q) < minMisses)
+    .sort((a, b) => misses(b) - misses(a))
+    .slice(0, Math.max(0, n - strict.length))
+  return { exam: [...strict, ...extra].slice(0, n), partlyKnown: extra.length }
+}
+
 export interface ExamAnswer {
   qid: string
   answer: PipAnswer

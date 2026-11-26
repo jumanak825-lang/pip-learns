@@ -106,3 +106,25 @@ describe('balanceAnswers', () => {
     })
   })
 })
+
+describe('examFromProbe', async () => {
+  const { examFromProbe } = await import('./scoring')
+  const q = (id: string, correct = 0) => ({ id, stem: id, options: ['a', 'b', 'c', 'd'] as [string, string, string, string], correct, tags: ['', 'x', 'y', 'z'] as [string, string, string, string] })
+  const qs = ['s1', 's2', 'p1', 'p2', 'p3', 'k1', 'k2'].map((id) => q(id))
+  // s = missed 2-3 times, p = missed once, k = always right ("A")
+  const samples: Record<string, ('A' | 'B' | 'unsure')[]> = {
+    s1: ['B', 'B', 'A'], s2: ['unsure', 'B', 'B'], p1: ['B', 'A', 'A'], p2: ['A', 'A', 'unsure'], p3: ['A', 'B', 'A'], k1: ['A', 'A', 'A'], k2: ['A', 'A', 'A'],
+  }
+  it('tops up with partly known questions, never with always-right ones', () => {
+    const r = examFromProbe(qs, samples, 12)
+    expect(r.exam.map((x) => x.id)).toEqual(['s1', 's2', 'p1', 'p2', 'p3'])
+    expect(r.partlyKnown).toBe(3)
+  })
+  it('uses only strict survivors when there are enough', () => {
+    const many = Array.from({ length: 10 }, (_, i) => q(`m${i}`))
+    const ms = Object.fromEntries(many.map((x) => [x.id, ['B', 'B', 'B'] as ('A' | 'B')[]]))
+    const r = examFromProbe(many, ms, 12)
+    expect(r.exam).toHaveLength(10)
+    expect(r.partlyKnown).toBe(0)
+  })
+})

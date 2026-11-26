@@ -13,7 +13,7 @@ import { Pip } from '@/components/Pip'
 import { buildExam } from '@/ai/buildExam'
 import { probe } from '@/ai/probe'
 import { PipAIError } from '@/ai/client'
-import { majorityVote, pickExam, type Question } from '@/ai/scoring'
+import { examFromProbe, majorityVote, MIN_EXAM, pickExam, type Question } from '@/ai/scoring'
 import { rcNumber, rcString } from '@/config/remote'
 import { findPackByClassCode, getProbe, savePack, saveProbe } from '@/lib/db'
 import { reportError, track } from '@/firebase'
@@ -27,7 +27,9 @@ type Phase =
   | { kind: 'idle' }
   | { kind: 'building'; topic: string }
   | { kind: 'probing'; topic: string; done: number; total: number }
-  | { kind: 'ready'; topic: string; packId: string; classCode: string | null; exam: Question[]; wrong: number }
+  | { kind: 'ready'; topic: string; packId: string; classCode: string | null; exam: Question[]; wrong: number; partlyKnown: number }
+  /** the pre-test found too few questions Pip does not already know */
+  | { kind: 'known'; topic: string }
 
 function nanoVersion(): string {
   const m = navigator.userAgent.match(/Chrome\/(\d+)/)
@@ -53,6 +55,7 @@ export function PickTopic() {
       const cached = s.uid && learner === 'device' ? await getProbe(s.uid, packId) : null
       let exam: Question[]
       let wrong: number
+      let partlyKnown = 0
       if (cached && cached.nanoModelVersion === nanoVersion()) {
         const keep = new Set(cached.survivingQuestionIds)
         exam = pickExam(questions.filter((q) => keep.has(q.id)), n)
@@ -60,22 +63,26 @@ export function PickTopic() {
       } else {
         setPhase({ kind: 'probing', topic: name, done: 0, total: questions.length * rcNumber('samples_per_question') })
         const r = await probe(questions, learner, (done, total) => setPhase({ kind: 'probing', topic: name, done, total }))
-        exam = pickExam(r.survivors, n)
+        // Strict survivors first; if too few, questions Pip only sometimes got right (never ones it always knew).
+        const built = examFromProbe(questions, r.samples, n, learner === 'device' ? rcNumber('ignorance_threshold') : 1)
+        exam = built.exam
+        partlyKnown = built.partlyKnown
         wrong = exam.filter((q) => majorityVote(r.samples[q.id] ?? []).answer !== ['A', 'B', 'C', 'D'][q.correct]).length
-        if (s.uid && learner === 'device') {
+        if (s.uid && learner === 'device' && exam.length >= MIN_EXAM) {
+          // Cache the questions this exam uses for this device model.
           void saveProbe(s.uid, packId, {
-            survivingQuestionIds: r.survivors.map((q) => q.id),
+            survivingQuestionIds: exam.map((q) => q.id),
             nanoModelVersion: nanoVersion(),
           }).catch(() => undefined)
         }
       }
-      if (exam.length < 4) {
-        toast.error('Pip already knows most of this topic. Try something more specific or less common.')
-        setPhase({ kind: 'idle' })
+      if (exam.length < MIN_EXAM) {
+        track('topic_known', { pack: packId, learner })
+        setPhase({ kind: 'known', topic: name })
         return
       }
-      track('topic_ready', { pack: packId, exam_size: exam.length })
-      setPhase({ kind: 'ready', topic: name, packId, classCode, exam, wrong })
+      track('topic_ready', { pack: packId, exam_size: exam.length, partly_known: partlyKnown })
+      setPhase({ kind: 'ready', topic: name, packId, classCode, exam, wrong, partlyKnown })
     } catch (e) {
       console.warn('[pip] getting Pip ready failed', String((e as Error)?.message ?? e))
       reportError(e, { where: 'prepare', learner })
@@ -270,7 +277,7 @@ export function PickTopic() {
             animate={{ opacity: 1, scale: 1 }}
             className="mx-auto flex max-w-lg flex-col items-center text-center"
           >
-            <Pip mood={phase.kind === 'ready' ? 'sad' : 'thinking'} size={170} />
+            <Pip mood={phase.kind === 'ready' ? 'sad' : phase.kind === 'known' ? 'happy' : 'thinking'} size={170} />
             {phase.kind === 'building' && (
               <>
                 <Eyebrow className="mt-6 flex items-center gap-1.5">
@@ -299,6 +306,31 @@ export function PickTopic() {
                 </div>
               </>
             )}
+            {phase.kind === 'known' && (
+              <Card className="mt-6 w-full p-6">
+                <Eyebrow>{phase.topic}</Eyebrow>
+                <h2 className="mt-2 font-display text-3xl">Pip already knows this one.</h2>
+                <p className="mt-2 text-ink-2">
+                  In the pre-test Pip got almost every question right without a lesson, so an exam could not tell
+                  your teaching from what Pip already knew. Teach from your own notes instead: questions about your
+                  class's examples and results are ones Pip cannot know.
+                </p>
+                <Button
+                  size="lg"
+                  className="mt-6 w-full"
+                  onClick={() => {
+                    setTopic(phase.topic)
+                    setUseNotes(true)
+                    setPhase({ kind: 'idle' })
+                  }}
+                >
+                  <NotebookPen /> Use your own notes
+                </Button>
+                <button onClick={() => setPhase({ kind: 'idle' })} className="mt-3 text-sm text-ink-3 hover:text-ink">
+                  Pick another topic
+                </button>
+              </Card>
+            )}
             {phase.kind === 'ready' && (
               <Card className="mt-6 w-full p-6">
                 <Eyebrow>{phase.topic}</Eyebrow>
@@ -306,6 +338,11 @@ export function PickTopic() {
                   Pip got <span className="text-accent">{phase.wrong}</span> of {phase.exam.length} wrong.
                 </h2>
                 <p className="mt-2 text-lg text-ink-2">Teach him.</p>
+                {phase.partlyKnown > 0 && (
+                  <p className="mt-2 text-sm text-ink-3">
+                    Pip half-knew {phase.partlyKnown} of these questions, so a lucky guess is possible there.
+                  </p>
+                )}
                 <Button size="lg" className="mt-6 w-full" onClick={startTeaching}>
                   Start teaching <ArrowRight />
                 </Button>
