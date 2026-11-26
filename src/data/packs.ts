@@ -10,6 +10,8 @@ export interface Pack {
   questions: Question[]
   /** a sample lesson with deliberate gaps, for demos and the kill test */
   sampleLesson: string
+  /** source notes the learner reads first, then teaches from in their own words */
+  notes?: string
 }
 
 type Row = [stem: string, options: Question['options'], correct: number, tags: Question['tags']]
@@ -19,6 +21,33 @@ function mk(prefix: string, rows: Row[]): Question[] {
 }
 
 export const PACKS: Pack[] = [
+  {
+    // Built from class notes, not textbook facts: kill test 2c kept 12 of 15 such questions past
+    // the on-device pre-test (textbook questions: about 6 of 15), so this pack works with Nano.
+    id: 'float-lab',
+    topic: 'Our class float lab',
+    blurb: 'Read the lab notes, then teach Pip what the class found.',
+    emoji: '🧪',
+    notes: "Lab 4: Sink or float. We tested objects in the class tank of fresh water.\nThe 40 g clay ball sank. We flattened the same 40 g of clay into a boat shape and it floated. It held 23 marbles before it sank.\nThe candle floated. The steel washer sank. The apple floated with about one fifth of it above the water.\nAn egg sank in fresh water. After we stirred in 6 spoons of salt, the same egg floated halfway up.\nRule we agreed on: an object floats when it pushes aside water that weighs more than the object does.\nGroup B thought the boat floated because flat clay is lighter. That is wrong: the clay still weighed 40 g. The boat shape pushes aside much more water.\nBonus: a 2 L bottle with 500 mL of water floated upright. With 1.5 L of water inside it floated on its side, lower in the water.",
+    sampleLesson:
+      'In our lab the clay ball sank and the clay boat floated because the boat is lighter. Salt made the egg float because salt water is lighter.',
+    questions: mk('float-lab', [
+      ["Why did the 40 g ball of clay sink in the tank?", ["It did not have any air inside.", "It was too heavy for water.", "It did not push aside enough water.", "Clay is a material that always sinks."], 2, ["air-makes-things-float", "heavy-objects-always-sink", "", "materials-decide-fate"]],
+      ["Why did the flattened 40 g clay boat float when the ball sank?", ["Flattening the clay made it lighter.", "The boat shape pushed aside more water.", "Flattening changed the clay into a floating material.", "The flat shape trapped air to lift it."], 1, ["shape-changes-weight", "", "materials-decide-fate", "air-makes-things-float"]],
+      ["How could the clay boat hold 23 marbles before sinking?", ["The marbles added extra air to the boat.", "Adding marbles made the clay even lighter.", "The marbles made the boat weigh less.", "It still pushed aside more water than the total weight."], 3, ["air-makes-things-float", "shape-changes-weight", "marble-weight-helped-float", ""]],
+      ["The apple floated with about one fifth of it above the water. Why?", ["It pushed aside water weighing as much as the apple.", "Apples are made to partially float by nature.", "It had seeds inside acting like marbles.", "It was too light to sink fully."], 0, ["", "materials-decide-fate", "marble-weight-helped-float", "heavy-objects-always-sink"]],
+      ["Why did the egg initially sink in the fresh water?", ["The egg was simply too heavy.", "Eggs are made of sinking materials.", "It lacked trapped air inside the shell.", "It did not push aside water heavier than itself."], 3, ["heavy-objects-always-sink", "materials-decide-fate", "air-makes-things-float", ""]],
+      ["Stirring 6 spoons of salt into the water caused the egg to float halfway up. Why?", ["The salt changed the shape of the egg.", "The salty water became heavier, so the egg displaced enough weight.", "The salt grains acted like tiny floating marbles.", "The salt made the water much lighter."], 1, ["shape-changes-weight", "", "marble-weight-helped-float", "salt-makes-water-lighter"]],
+      ["When does our agreed rule say an object will float?", ["When the object weighs less than one gram.", "When the object is made of wood or wax.", "When it pushes aside water that weighs more than it does.", "When the water is salty and light."], 2, ["heavy-objects-always-sink", "materials-decide-fate", "", "salt-makes-water-lighter"]],
+      ["Group B thought the flat clay boat floated because it was lighter. Why are they wrong?", ["They forgot to put marbles inside it.", "The 40 g clay still weighed the same amount.", "The flat shape actually made the clay heavier.", "Clay always weighs forty grams no matter what."], 1, ["marble-weight-helped-float", "", "shape-changes-weight", "materials-decide-fate"]],
+      ["What made the flat clay boat float successfully instead of sinking like the ball?", ["Flattening reduced the total weight of the clay.", "Flattening made the surrounding water lighter.", "The ball was just too heavy to stay up.", "The boat shape pushed aside much more water."], 3, ["shape-changes-weight", "salt-makes-water-lighter", "heavy-objects-always-sink", ""]],
+      ["Adding 1.5 L of water made the bottle float on its side, lower in the water. Why?", ["The shape of the bottle changed under the extra weight.", "The extra water inside pulled the bottle straight down.", "The heavier total weight meant it had to displace more water.", "The water inside became lighter than the tank water."], 2, ["shape-changes-weight", "more-water-inside-sinks-it", "", "salt-makes-water-lighter"]],
+      ["Comparing the two bottle tests, why did more water inside cause it to float lower?", ["There was less air left inside to hold it up.", "Plastic bottles cannot float when full.", "The increased total weight required more water displacement.", "The heavy water inside tried to sink to the bottom."], 2, ["air-makes-things-float", "materials-decide-fate", "", "more-water-inside-sinks-it"]],
+      ["A heavy block of wood floats if it satisfies which condition from our rule?", ["It pushes aside water that weighs more than the block.", "Wood is a material that never sinks.", "It has tiny air pockets throughout.", "It weighs less than a single gram."], 0, ["", "materials-decide-fate", "air-makes-things-float", "heavy-objects-always-sink"]],
+      ["If Group B claims a heavy object floats because it is light, what did the clay show?", ["Clay boats have water inside them.", "The 40 g weight stayed identical whether it sank or floated.", "Flattening clay changes its actual mass.", "Marbles are required to make clay lose weight."], 1, ["more-water-inside-sinks-it", "", "shape-changes-weight", "marble-weight-helped-float"]],
+      ["What can we conclude about the egg floating after adding salt?", ["The egg shrank in the salty water.", "The salt made the water lighter than the egg.", "Salt turns eggs into floating objects.", "The salted water weighed more, helping the egg meet the floating rule."], 3, ["shape-changes-weight", "salt-makes-water-lighter", "materials-decide-fate", ""]],
+    ]),
+  },
   {
     id: 'floating',
     topic: 'Why things float',

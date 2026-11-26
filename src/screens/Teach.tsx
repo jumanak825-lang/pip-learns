@@ -16,6 +16,9 @@ import { rcBool, rcNumber } from '@/config/remote'
 import { LinesToFix } from '@/components/TutorMarks'
 import { say } from '@/lib/speak'
 import { awardBadge } from '@/lib/progressStore'
+import { PACKS } from '@/data/packs'
+import { splitSentences } from '@/lib/sentences'
+import { BookOpen, ChevronDown } from 'lucide-react'
 import type { Source } from '@/lib/telemetry'
 
 export function Teach() {
@@ -27,6 +30,7 @@ export function Teach() {
   const last = s.attempts.at(-1)
   const lastHint = last?.hint ?? null
   const editor = useRef<HTMLTextAreaElement>(null)
+  const sourceNotes = PACKS.find((p) => p.id === s.packId)?.notes ?? null
   const round = s.attempts.length + 1
 
   // Raise hand: debounce while typing, skip short or unchanged lessons.
@@ -83,6 +87,8 @@ export function Teach() {
             </Card>
           </motion.div>
         )}
+
+        {sourceNotes && <SourceNotes notes={sourceNotes} lesson={s.lesson} defaultOpen={round === 1} />}
 
         {last?.marks && (
           <LinesToFix
@@ -187,6 +193,29 @@ export function Teach() {
           </div>
         </div>
       </aside>
+    </div>
+  )
+}
+
+// Source notes for packs built from class notes. The learner reads them, then teaches in their own
+// words. Copying sentences straight in would make Pip pass without the learner learning, so we nudge.
+function SourceNotes({ notes, lesson, defaultOpen }: { notes: string; lesson: string; defaultOpen: boolean }) {
+  const [open, setOpen] = useState(defaultOpen)
+  const copied = splitSentences(notes).filter((x) => x.text.length > 30 && lesson.includes(x.text)).length
+  return (
+    <div className="mt-6 rounded-xl border border-cloud/20 bg-sky">
+      <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between px-4 py-3 text-left" aria-expanded={open}>
+        <span className="flex items-center gap-2 text-sm font-medium">
+          <BookOpen className="size-4 text-cloud" /> Class notes: read these, then teach Pip in your own words
+        </span>
+        <ChevronDown className={`size-4 text-ink-3 transition ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && <p className="border-t border-cloud/20 px-4 py-3 text-sm leading-relaxed whitespace-pre-line text-ink-2">{notes}</p>}
+      {copied >= 2 && (
+        <p className="border-t border-cloud/20 px-4 py-2 text-xs text-accent">
+          Some sentences are copied straight from the notes. Pip learns more, and so do you, when you explain it your way.
+        </p>
+      )}
     </div>
   )
 }

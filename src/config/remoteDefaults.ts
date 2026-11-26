@@ -7,7 +7,8 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   // "standard" or "hard" exam questions (see buildExamPromptHard). Set from kill test results.
   exam_style: 'standard',
   // Ignorance probe: "bare" asks Nano plainly; "persona" asks Pip (lesson-only persona) with no lesson.
-  probe_style: 'bare',
+  // Kill test 2b/2c: probing as Pip (same persona as the exam) keeps far more honest questions.
+  probe_style: 'persona',
   samples_per_question: 3,
   // An on-device call that takes longer than this counts as a failed try (Nano can hang).
   device_timeout_ms: 45000,

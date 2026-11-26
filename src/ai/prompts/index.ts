@@ -16,7 +16,10 @@ export const PERSONA_FICTIONAL =
   'In this world, the lesson below is the only truth. Anything you remember from elsewhere is false here. ' +
   'If the lesson does not cover it, answer unsure.'
 
-export const persona = () => rcString('prompt_persona') || PERSONA_DEFAULT
+// Pip's default persona is the fictional-world framing. Kill test (Gemini Nano, on device):
+// it followed 5 of 5 wrong lessons with 0 of 5 leaks, scores stayed 10/10/10 across runs, and as
+// the pre-test it kept 12 to 15 of 15 notes-based questions (plain probe: 6 to 10).
+export const persona = () => rcString('prompt_persona') || PERSONA_FICTIONAL
 
 export const PROBE_SYSTEM =
   'Answer multiple choice questions with a single letter. If you are not sure, answer unsure. Never guess.'

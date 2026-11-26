@@ -110,8 +110,8 @@ console prints. Never add localhost to the reCAPTCHA allowed domains.
 ## How to test it
 
 1. Open the app, click **Download Pip** (or continue with the cloud stand-in).
-2. Pick **Why things float**. Pip takes the pre-test and gets most questions wrong.
-3. Teach a short lesson that is wrong on purpose, for example "Heavy things always sink." Give Pip the exam.
+2. Pick **Our class float lab** and read the class notes. Pip takes the pre-test and gets most questions wrong.
+3. Teach a short lesson that is wrong on purpose, for example "The clay boat floats because flat clay is lighter." Give Pip the exam.
    Pip fails and quotes your lesson back to you.
 4. Read the tutor hint and the marked lines, fix the lesson, re-teach. The score line goes up.
 5. Open **Under the hood** to see which calls ran on the device and which in the cloud.
@@ -130,17 +130,28 @@ console prints. Never add localhost to the reCAPTCHA allowed domains.
    2c probes packs built from notes.
 3. **Stability:** the same lesson 3 times. Pass: scores within 1 of 12.
 
-Results so far (Gemini Nano in Chrome, on-device):
+Results (Gemini Nano in Chrome, on device, 3 samples per question):
 
 | Test | Result |
 | --- | --- |
-| 1. Wrong lessons | **Pass.** Followed the wrong lesson in 4 of 5; with no lesson, picked the wrong fact in 0 of 5 |
-| 2. Probe, 30 textbook questions per topic | Fail: 1, 4 and 0 of 30 survived. Nano already knows textbook facts |
-| 2b. Probe styles, 2c. Packs from notes | Pending |
-| 3. Stability | Pending |
+| 1. Wrong lessons, plain persona | Pass: followed the wrong lesson in 4 of 5; with no lesson, picked the wrong fact in 0 of 5 |
+| 1. Wrong lessons, **fictional-world persona** | **Pass: followed 5 of 5**; with no lesson, 0 of 5 wrong facts (it answered "unsure" 4 of 5 times) |
+| 2. Plain probe, 30 textbook questions per topic | Fail: 1, 4 and 0 of 30 survived. Nano already knows textbook facts |
+| 2b. Textbook questions, 4 probe setups | Best: probe as Pip with the fictional persona kept 6, 7 and 6 of 15 |
+| 2c. Questions built from class notes, probe as Pip | **Pass: 12, 15 and 15 of 15 survived** (plain probe: 6, 10 and 7) |
+| 3. Stability, same lesson 3 times | **Pass: 10, 10, 10** |
 
-What we changed after test 2: exams built from **your own notes, a PDF or a link** ask about the source's own
-examples and results, which Nano cannot know in advance.
+What we changed because of these numbers:
+
+- Pip's persona frames the lesson as the only truth in a made-up world. Nano follows the lesson more
+  reliably and leaks less of what it already knows.
+- The pre-test asks Pip itself (same persona, empty lesson), so it measures exactly what could leak
+  into the exam.
+- Exams built from **your own notes, a PDF or a link** ask about the source's own examples and results.
+  The built-in **Our class float lab** pack works this way: with a wrong lesson Pip scored 1 of 12, with
+  a good one 11 of 12.
+- If too few questions survive, the exam adds ones Pip only sometimes got right (and says so). If Pip
+  already knows a topic, the app says so and offers to build the exam from your notes.
 
 ## Tests
 
