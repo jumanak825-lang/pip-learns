@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseClips } from './ExtensionClips'
+import { parseClips } from './clips'
 
 describe('parseClips', () => {
   it('ignores other messages', () => {
