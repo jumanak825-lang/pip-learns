@@ -14,6 +14,7 @@ import { Teacher } from './screens/Teacher'
 import { Live } from './screens/Live'
 import { LivePresence } from './components/LivePresence'
 import { OfflinePill } from './components/OfflinePill'
+import { AccountButton } from './components/AccountButton'
 import { cn } from './lib/utils'
 
 const STEPS: { key: Screen; label: string }[] = [
@@ -74,6 +75,7 @@ export default function App() {
               </button>
             )}
             <UnderTheHood />
+            {s.learner && <AccountButton />}
           </div>
         </div>
       </header>

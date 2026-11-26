@@ -2,7 +2,17 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app'
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, type AppCheck } from 'firebase/app-check'
 import { getAI, GoogleAIBackend, type AI } from 'firebase/ai'
-import { getAuth, connectAuthEmulator, signInAnonymously, type Auth, type User } from 'firebase/auth'
+import {
+  getAuth,
+  connectAuthEmulator,
+  signInAnonymously,
+  GoogleAuthProvider,
+  linkWithPopup,
+  signInWithCredential,
+  signOut,
+  type Auth,
+  type User,
+} from 'firebase/auth'
 import {
   initializeFirestore,
   persistentLocalCache,
@@ -143,6 +153,43 @@ export function track(name: string, params: Record<string, string | number | boo
   } catch {
     // analytics must never break the app
   }
+}
+
+/**
+ * Upgrade the anonymous account to Google. Linking keeps the same uid, so every saved attempt,
+ * probe and class stays with the user. If that Google account already has a Pip account, sign in
+ * to it instead (this device's anonymous progress stays behind; the caller tells the user).
+ */
+export async function upgradeToGoogle(): Promise<{ user: User; switched: boolean }> {
+  const { auth } = fb()
+  const current = auth.currentUser ?? (await ensureSignedIn())
+  const provider = new GoogleAuthProvider()
+  provider.setCustomParameters({ prompt: 'select_account' })
+  try {
+    const cred = await linkWithPopup(current, provider)
+    track('sign_in_google', { linked: true })
+    return { user: cred.user, switched: false }
+  } catch (e) {
+    const code = (e as { code?: string }).code
+    if (code === 'auth/credential-already-in-use') {
+      const existing = GoogleAuthProvider.credentialFromError(e as never)
+      if (existing) {
+        const cred = await signInWithCredential(auth, existing)
+        signingIn = Promise.resolve(cred.user)
+        track('sign_in_google', { linked: false })
+        return { user: cred.user, switched: true }
+      }
+    }
+    throw e
+  }
+}
+
+/** Sign out of Google and start a fresh anonymous session. */
+export async function signOutToGuest(): Promise<User> {
+  const { auth } = fb()
+  await signOut(auth)
+  signingIn = null
+  return ensureSignedIn()
 }
 
 /** Send a handled error to Crashlytics. Never throws. */
