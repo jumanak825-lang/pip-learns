@@ -16,7 +16,7 @@ import { PipAIError } from '@/ai/client'
 import { majorityVote, pickExam, type Question } from '@/ai/scoring'
 import { rcNumber, rcString } from '@/config/remote'
 import { findPackByClassCode, getProbe, savePack, saveProbe } from '@/lib/db'
-import { track } from '@/firebase'
+import { reportError, track } from '@/firebase'
 import { readMeta } from '@/lib/live'
 import { awardBadge } from '@/lib/progressStore'
 import { BadgeShelf } from '@/components/Badges'
@@ -77,6 +77,8 @@ export function PickTopic() {
       track('topic_ready', { pack: packId, exam_size: exam.length })
       setPhase({ kind: 'ready', topic: name, packId, classCode, exam, wrong })
     } catch (e) {
+      console.warn('[pip] getting Pip ready failed', String((e as Error)?.message ?? e))
+      reportError(e, { where: 'prepare', learner })
       toast.error(e instanceof PipAIError ? e.friendly : 'Something went wrong getting Pip ready.')
       setPhase({ kind: 'idle' })
     }

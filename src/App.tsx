@@ -116,7 +116,8 @@ export default function App() {
       </footer>
       <BadgeCelebration />
       <CooldownNotice />
-      <Toaster position="bottom-center" toastOptions={{ className: 'font-sans' }} />
+      {/* Errors stay long enough to read. */}
+      <Toaster position="bottom-center" toastOptions={{ className: 'font-sans', duration: 6000 }} />
     </div>
   )
 }

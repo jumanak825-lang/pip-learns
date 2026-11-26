@@ -99,6 +99,8 @@ export async function probeOnDevice(
       } catch (e) {
         failed++
         lastError = e
+        // Log every failed sample with its real reason (on-device errors never reach the network log).
+        console.warn(`[pip] pre-test sample failed (${failed} so far)`, q.id, String((e as Error)?.message ?? e))
       }
       onProgress?.(++done, total)
     }
