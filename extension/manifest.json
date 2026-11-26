@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Pip: add to lesson",
+  "version": "1.0.0",
+  "description": "Highlight text on any page and add it to your Pip lesson.",
+  "permissions": ["contextMenus", "storage"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Pip clips" },
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://pip-hackathon.web.app/*",
+        "https://pip-hackathon.firebaseapp.com/*",
+        "http://localhost:5173/*",
+        "http://localhost:5174/*"
+      ],
+      "js": ["bridge.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

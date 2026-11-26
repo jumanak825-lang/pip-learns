@@ -11,6 +11,7 @@ import { Pip, type Mood } from '@/components/Pip'
 import { Button } from '@/components/ui/button'
 import { Card, Eyebrow, Kbd } from '@/components/ui/card'
 import { SourceBadge } from '@/components/SourceBadge'
+import { ExtensionClips } from '@/components/ExtensionClips'
 import { raiseHand } from '@/ai/raiseHand'
 import { rcBool, rcNumber } from '@/config/remote'
 import { LinesToFix } from '@/components/TutorMarks'
@@ -103,6 +104,8 @@ export function Teach() {
             }}
           />
         )}
+
+        <ExtensionClips onAdd={(t) => d({ type: 'lesson', lesson: s.lesson.trim() ? `${s.lesson.trimEnd()}\n\n${t}` : t })} />
 
         <Card className="mt-6 overflow-hidden">
           <div className="flex items-center justify-between border-b border-line bg-paper-2/60 px-4 py-2">
