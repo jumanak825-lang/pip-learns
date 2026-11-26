@@ -48,3 +48,17 @@ describe('lastJson', () => {
     expect(() => lastJson('no json')).toThrow()
   })
 })
+
+const { toFriendly } = await import('./client')
+
+describe('toFriendly', () => {
+  const url = 'AI: Error fetching from https://firebasevertexai.googleapis.com/v1beta/projects/p/models/m:generateContent:'
+  it('does not call every cloud error a rate limit (generateContent contains "rate")', () => {
+    expect(toFriendly(new Error(`${url} [500 ] Internal error`)).friendly).toBe('Pip got confused by that one. Please try again.')
+  })
+  it('maps App Check, rate limits and offline', () => {
+    expect(toFriendly(new Error('FirebaseError: AppCheck: 400 error. Attempts allowed again after 00m:01s (appCheck/initial-throttle).')).friendly).toMatch(/verify itself/)
+    expect(toFriendly(new Error(`${url} [429 ] You exceeded your current quota`)).friendly).toMatch(/short break/)
+    expect(toFriendly(new Error('TypeError: Failed to fetch')).friendly).toMatch(/offline/)
+  })
+})

@@ -263,16 +263,18 @@ async function cloudSlot(): Promise<void> {
 
 function isUnavailable(e: unknown): boolean {
   const m = String((e as Error)?.message ?? e).toLowerCase()
-  return m.includes('on-device model is not available') || m.includes('not available') || m.includes('app check') || m.includes('quota') || m.includes('429')
+  return m.includes('not available') || /app.?check|recaptcha/.test(m) || m.includes('quota') || /429/.test(m)
 }
 
-function toFriendly(e: unknown): PipAIError {
+export function toFriendly(e: unknown): PipAIError {
   const msg = String((e as Error)?.message ?? e)
   const m = msg.toLowerCase()
   let friendly = 'Pip got confused by that one. Please try again.'
-  if (m.includes('quota') || m.includes('429') || m.includes('rate')) friendly = 'Pip needs a short break. Try again in a minute.'
-  else if (m.includes('app check') || m.includes('permission')) friendly = 'This app could not verify itself. Reload the page and try again.'
-  else if (m.includes('network') || m.includes('fetch') || m.includes('offline')) friendly = 'You look offline. Cloud steps need a connection.'
+  // App Check first: its errors mention throttling. Rate limits are matched precisely, because every
+  // AI error message contains the URL ".../models/x:generateContent", which includes "rate".
+  if (/app.?check|recaptcha/.test(m) || m.includes('permission')) friendly = 'This app could not verify itself. Reload the page and try again.'
+  else if (/quota|\b429\b|rate.?limit|resource_exhausted/.test(m)) friendly = 'Pip needs a short break. Try again in a minute.'
+  else if (/failed to fetch|networkerror|network request|offline|err_internet/.test(m) || (typeof navigator !== 'undefined' && navigator.onLine === false)) friendly = 'You look offline. Cloud steps need a connection.'
   else if (m.includes('not available')) friendly = 'The on-device model is not ready on this computer.'
   return new PipAIError(msg, friendly)
 }
