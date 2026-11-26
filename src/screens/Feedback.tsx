@@ -10,6 +10,8 @@ import { SourceBadge } from '@/components/SourceBadge'
 import { hint as getHint, hintStyle } from '@/ai/hint'
 import { tutorTools } from '@/ai/tutorTools'
 import { MarkedLesson, PracticeCard } from '@/components/TutorMarks'
+import { PipHead } from '@/components/PipHead'
+import { ShareToHall } from '@/components/ShareToHall'
 import { rcBool } from '@/config/remote'
 import { CHOICES, groupByMisconception, humanTag } from '@/ai/scoring'
 import type { Source } from '@/lib/telemetry'
@@ -124,6 +126,10 @@ export function Feedback() {
           <Loader2 className="size-3.5 animate-spin" /> The tutor is marking lines in your lesson…
         </p>
       )}
+
+      {passed && rcBool('hall_of_lessons') && <ShareToHall lesson={attempt.lesson} score={attempt.score} total={attempt.total} />}
+
+      {rcBool('pip_head') && <PipHead topic={s.topic} lesson={attempt.lesson} marks={attempt.marks} passed={passed} />}
 
       {groups.length > 0 && (
         <section>

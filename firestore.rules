@@ -28,6 +28,25 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid;
     }
 
+    // Hall of lessons: opt-in sharing of a lesson that made Pip pass, under a generated nickname.
+    // Moderation runs before the write (client-side on the free plan; a Cloud Function with Blaze).
+    match /hall/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'packId', 'topic', 'lesson', 'score', 'total', 'nickname', 'moderated', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.moderated == true
+        && request.resource.data.lesson is string && request.resource.data.lesson.size() >= 20 && request.resource.data.lesson.size() <= 4000
+        && request.resource.data.topic is string && request.resource.data.topic.size() <= 120
+        && request.resource.data.nickname is string && request.resource.data.nickname.size() <= 40
+        && request.resource.data.score is int && request.resource.data.total is int
+        && request.resource.data.total > 0 && request.resource.data.total <= 40
+        && request.resource.data.score * 4 >= request.resource.data.total * 3
+        && request.resource.data.createdAt == request.time;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow update: if false;
+    }
+
     // Weekly teacher reports, written only by the Genkit function (Admin SDK bypasses rules).
     match /reports/{reportId} {
       allow read: if signedIn() && resource.data.ownerUid == request.auth.uid;

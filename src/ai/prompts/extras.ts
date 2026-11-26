@@ -157,3 +157,59 @@ Never mention individual students. Plain English. No em dashes.`,
 export function ttsPrompt(text: string): string {
   return withOverride('prompt_tts', { text }, () => `Say this like a bright, curious young student, quickly and warmly: ${text}`)
 }
+
+// ---------- Inside Pip's head (prefer device) ----------
+
+export const MAX_BELIEFS = 5
+
+export const pipHeadSchema = Schema.object({
+  properties: {
+    beliefs: Schema.array({
+      items: Schema.object({
+        properties: { belief: Schema.string(), sentence: Schema.integer() },
+        propertyOrdering: ['sentence', 'belief'],
+      }),
+    }),
+  },
+})
+export const pipHeadZod = z.object({
+  beliefs: z.array(z.object({ belief: z.string().min(3), sentence: z.number().int() })).min(1),
+})
+
+/** Remote Config `prompt_pip_head`: {topic}, {lesson} (numbered), {max}. */
+export function pipHeadPrompt(topic: string, numberedLesson: string): string {
+  return withOverride('prompt_pip_head', { topic, lesson: numberedLesson, max: MAX_BELIEFS }, () =>
+    `Your teacher taught you "${topic}". Here is the lesson, with numbered sentences:
+${numberedLesson}
+
+List what you now believe because of this lesson: at most ${MAX_BELIEFS} beliefs, the most important first.
+- "belief": one short line in your own voice, under 12 words, for example "Heavy things always sink."
+- "sentence": the number of the lesson sentence that taught you this.
+Only beliefs that come from the lesson. Keep them even if you think they are wrong.`,
+  )
+}
+
+// ---------- Hall of lessons moderation (cloud) ----------
+
+export const moderationSchema = Schema.object({
+  properties: { ok: Schema.boolean(), reason: Schema.string() },
+})
+export const moderationZod = z.object({ ok: z.boolean(), reason: z.string() })
+
+/** Remote Config `prompt_moderation`: {topic}, {lesson}. */
+export function moderationPrompt(topic: string, lesson: string): string {
+  return withOverride('prompt_moderation', { topic, lesson }, () =>
+    `A student wants to share this lesson about "${topic}" in a public hall of lessons for other students.
+
+LESSON:
+"""
+${lesson.trim()}
+"""
+
+Allow it (ok true) only if all of these hold:
+- It is about the topic and is a genuine attempt to explain it.
+- It has no personal information: no names of real people, emails, phone numbers, addresses, schools or social handles.
+- It has nothing hateful, sexual, violent, bullying or unsafe, and no links.
+If not allowed, "reason" is one short, kind sentence telling the student what to change. If allowed, "reason" is "".`,
+  )
+}

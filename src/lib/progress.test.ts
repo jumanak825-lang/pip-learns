@@ -49,3 +49,30 @@ describe('badges', () => {
     expect(award(EMPTY_PROGRESS, 'made-up').earned).toEqual([])
   })
 })
+
+describe('Pip forgets', async () => {
+  const { memoryStrength, rememberTopic, fadingTopics, stabilityDays, FORGETTING } = await import('./progress')
+  const DAY = 86_400_000
+  const t0 = Date.UTC(2026, 10, 26)
+  it('fades over days, slower after each pass', () => {
+    const once = rememberTopic(EMPTY_PROGRESS, { packId: 'p', topic: 'T', share: 1, passed: true }, t0)
+    const m1 = once.topics!.p!
+    expect(stabilityDays(m1)).toBe(2)
+    expect(memoryStrength(m1, t0)).toBe(1)
+    expect(memoryStrength(m1, t0 + 2 * DAY)).toBeCloseTo(Math.exp(-1), 5)
+    const twice = rememberTopic(once, { packId: 'p', topic: 'T', share: 1, passed: true }, t0 + 2 * DAY)
+    const m2 = twice.topics!.p!
+    expect(m2.passes).toBe(2)
+    expect(memoryStrength(m2, t0 + 4 * DAY)).toBeGreaterThan(memoryStrength(m1, t0 + 2 * DAY))
+  })
+  it('a failed lesson fades fast and starts weak', () => {
+    const p = rememberTopic(EMPTY_PROGRESS, { packId: 'q', topic: 'Q', share: 0.4, passed: false }, t0)
+    expect(memoryStrength(p.topics!.q!, t0)).toBeCloseTo(0.4)
+    expect(memoryStrength(p.topics!.q!, t0 + DAY)).toBeLessThan(FORGETTING)
+  })
+  it('lists the weakest topic first', () => {
+    let p = rememberTopic(EMPTY_PROGRESS, { packId: 'a', topic: 'A', share: 1, passed: true }, t0)
+    p = rememberTopic(p, { packId: 'b', topic: 'B', share: 0.5, passed: false }, t0)
+    expect(fadingTopics(p, t0 + DAY).map((x) => x.packId)).toEqual(['b', 'a'])
+  })
+})

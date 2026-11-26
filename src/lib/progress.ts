@@ -9,6 +9,18 @@ export interface Progress {
   exams: number
   passes: number
   badges: string[]
+  /** Pip forgets: one entry per topic taught, keyed by pack id */
+  topics?: Record<string, TopicMemory>
+}
+
+export interface TopicMemory {
+  topic: string
+  /** epoch ms of the last exam on this topic */
+  last: number
+  /** how many times Pip passed this topic (each pass makes the memory last longer) */
+  passes: number
+  /** best score share on this topic, 0..1 */
+  best: number
 }
 
 export const EMPTY_PROGRESS: Progress = { streak: 0, bestStreak: 0, lastDay: null, exams: 0, passes: 0, badges: [] }
@@ -103,4 +115,48 @@ export function recordExam(p: Progress, e: ExamEvent, today: string): { next: Pr
 export function award(p: Progress, id: string): { next: Progress; earned: string[] } {
   if (p.badges.includes(id) || !badgeInfo(id)) return { next: p, earned: [] }
   return { next: { ...p, badges: [...p.badges, id] }, earned: [id] }
+}
+
+// ---------- Pip forgets (forgetting curve) ----------
+
+const DAY = 86_400_000
+
+/**
+ * How long a memory lasts before it fades to about a third (days). Spaced repetition: one day
+ * before Pip has passed, then 2, 4, 8, 16 ... days after each pass.
+ */
+export function stabilityDays(m: Pick<TopicMemory, 'passes'>): number {
+  return m.passes <= 0 ? 1 : 2 ** m.passes
+}
+
+/** Share of the lesson Pip still remembers, 0..1: best score times an exponential decay. */
+export function memoryStrength(m: TopicMemory, now: number): number {
+  const days = Math.max(0, (now - m.last) / DAY)
+  return Math.max(0, Math.min(1, m.best * Math.exp(-days / stabilityDays(m))))
+}
+
+/** Below this, Pip is "forgetting" and the topic screen suggests re-teaching. */
+export const FORGETTING = 0.5
+
+export function rememberTopic(
+  p: Progress,
+  t: { packId: string; topic: string; share: number; passed: boolean },
+  now: number,
+): Progress {
+  const prev = p.topics?.[t.packId]
+  const next: TopicMemory = {
+    topic: t.topic,
+    last: now,
+    passes: (prev?.passes ?? 0) + (t.passed ? 1 : 0),
+    // A new exam replaces the old strength (a weaker re-teach shows a weaker memory).
+    best: Math.max(0, Math.min(1, t.share)),
+  }
+  return { ...p, topics: { ...(p.topics ?? {}), [t.packId]: next } }
+}
+
+/** Topics Pip is forgetting, weakest first. */
+export function fadingTopics(p: Progress, now: number): { packId: string; m: TopicMemory; strength: number }[] {
+  return Object.entries(p.topics ?? {})
+    .map(([packId, m]) => ({ packId, m, strength: memoryStrength(m, now) }))
+    .sort((a, b) => a.strength - b.strength)
 }

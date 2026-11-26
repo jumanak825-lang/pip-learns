@@ -64,7 +64,7 @@ export function Exam() {
           attemptNo: n,
           fixedTags,
           allOnDevice: all.every((a) => a.inferenceSource === 'ON_DEVICE'),
-        })
+        }, s.packId ? { packId: s.packId, topic: s.topic } : undefined)
         // Live Teach-off: push the score to the class leaderboard (Realtime Database).
         if (s.live && s.uid)
           void reportLiveScore(s.live, s.uid, score, total).catch((err) => console.warn('[pip] live score failed', String(err)))

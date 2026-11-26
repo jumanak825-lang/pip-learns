@@ -6,7 +6,7 @@ import type { ExamAnswer, Question } from './ai/scoring'
 import type { TutorMarks } from './ai/tutorTools'
 import { previewState } from './dev/preview'
 
-export type Screen = 'welcome' | 'topic' | 'teach' | 'exam' | 'feedback' | 'teacher' | 'live'
+export type Screen = 'welcome' | 'topic' | 'teach' | 'exam' | 'feedback' | 'teacher' | 'live' | 'hall'
 
 export interface Attempt {
   n: number

@@ -12,6 +12,7 @@ import { Exam } from './screens/Exam'
 import { Feedback } from './screens/Feedback'
 import { Teacher } from './screens/Teacher'
 import { Live } from './screens/Live'
+import { Hall } from './screens/Hall'
 import { LivePresence } from './components/LivePresence'
 import { OfflinePill } from './components/OfflinePill'
 import { AccountButton } from './components/AccountButton'
@@ -107,6 +108,7 @@ export default function App() {
             {s.screen === 'feedback' && <Feedback />}
             {s.screen === 'teacher' && <Teacher />}
             {s.screen === 'live' && <Live />}
+            {s.screen === 'hall' && <Hall />}
           </motion.div>
         </AnimatePresence>
       </main>

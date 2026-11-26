@@ -2,11 +2,13 @@
 import {
   addDoc,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
   increment,
   limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -45,6 +47,12 @@ export async function findPackByClassCode(code: string): Promise<{ id: string; p
   const snap = await getDocs(q)
   const d = snap.docs[0]
   return d ? { id: d.id, pack: d.data() as PackDoc } : null
+}
+
+export async function getPack(id: string): Promise<PackDoc | null> {
+  if (!ok()) return null
+  const s = await getDoc(doc(fb().db, 'packs', id))
+  return s.exists() ? (s.data() as PackDoc) : null
 }
 
 /** A teacher's packs, newest first. Sorted here so the query needs no composite index. */
@@ -116,4 +124,39 @@ export function newClassCode(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(6))
   for (const b of bytes) s += alphabet[b % alphabet.length]
   return s
+}
+
+// ---------- Hall of lessons ----------
+// Opt-in, public to signed-in users. Only lessons that made Pip pass, after moderation, under a
+// generated nickname. Teachers never see unshared lessons.
+
+export interface HallLesson {
+  uid: string
+  packId: string
+  topic: string
+  lesson: string
+  score: number
+  total: number
+  nickname: string
+  moderated: true
+}
+
+export async function shareToHall(h: HallLesson): Promise<string | null> {
+  if (!ok()) return null
+  const ref = await addDoc(collection(fb().db, 'hall'), { ...h, createdAt: serverTimestamp() })
+  return ref.id
+}
+
+export async function listHall(max = 60): Promise<{ id: string; h: HallLesson; at: number }[]> {
+  if (!ok()) return []
+  const snap = await getDocs(query(collection(fb().db, 'hall'), orderBy('createdAt', 'desc'), limit(max)))
+  return snap.docs.map((d) => {
+    const data = d.data() as HallLesson & { createdAt?: Timestamp }
+    return { id: d.id, h: data, at: data.createdAt?.toMillis() ?? 0 }
+  })
+}
+
+export async function removeFromHall(id: string): Promise<void> {
+  if (!ok()) return
+  await deleteDoc(doc(fb().db, 'hall', id))
 }

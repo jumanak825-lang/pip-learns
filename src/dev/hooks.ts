@@ -8,6 +8,10 @@ import { raiseHand } from '../ai/raiseHand'
 import { groupByMisconception, scoreExam } from '../ai/scoring'
 import { PACKS } from '../data/packs'
 import * as aiSdk from 'firebase/ai'
+import * as appSdk from 'firebase/app'
+import * as appCheckSdk from 'firebase/app-check'
+import * as authSdk from 'firebase/auth'
+import { firebaseConfig } from '../firebase'
 import { ensureSignedIn, fb, reportError } from '../firebase'
 import { rawLog } from '../ai/client'
 import { setCooldown } from '../lib/cooldown'
@@ -17,7 +21,8 @@ import { buildPackFromSource } from '../ai/syllabus'
 import * as live from '../lib/live'
 import { classReport } from '../ai/classReport'
 import * as rtdbSdk from 'firebase/database'
-import { newClassCode, savePack } from '../lib/db'
+import { newClassCode, savePack, shareToHall } from '../lib/db'
+import { moderateLesson } from '../ai/moderate'
 
 ;(globalThis as unknown as { __pip: unknown }).__pip = {
   probe,
@@ -32,6 +37,10 @@ import { newClassCode, savePack } from '../lib/db'
   ensureSignedIn,
   fb,
   aiSdk,
+  appSdk,
+  appCheckSdk,
+  authSdk,
+  firebaseConfig,
   reportError,
   rawLog,
   setCooldown,
@@ -42,5 +51,7 @@ import { newClassCode, savePack } from '../lib/db'
   classReport,
   rtdbSdk,
   savePack,
+  shareToHall,
+  moderateLesson,
   newClassCode,
 }

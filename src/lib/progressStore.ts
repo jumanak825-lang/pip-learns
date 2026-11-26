@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { fb, isConfigured, track } from '../firebase'
-import { award, dayKey, EMPTY_PROGRESS, recordExam, type ExamEvent, type Progress } from './progress'
+import { award, dayKey, EMPTY_PROGRESS, PASS_SHARE, recordExam, rememberTopic, type ExamEvent, type Progress } from './progress'
 
 let uid: string | null = null
 let state: Progress = EMPTY_PROGRESS
@@ -66,8 +66,11 @@ function announce(earned: string[]) {
   earnedListeners.forEach((l) => l(earned))
 }
 
-export function recordExamProgress(e: ExamEvent): string[] {
-  const { next, earned } = recordExam(state, e, dayKey(new Date()))
+export function recordExamProgress(e: ExamEvent, topic?: { packId: string; topic: string }): string[] {
+  const { next: afterExam, earned } = recordExam(state, e, dayKey(new Date()))
+  const share = e.total > 0 ? e.score / e.total : 0
+  // Pip forgets: this exam refreshes Pip's memory of the topic.
+  const next = topic ? rememberTopic(afterExam, { ...topic, share, passed: share >= PASS_SHARE }, Date.now()) : afterExam
   save(next)
   track('streak', { days: next.streak })
   announce(earned)

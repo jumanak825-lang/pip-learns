@@ -18,6 +18,8 @@ const STAGE_LABEL: Record<Stage, { label: string; mode: string }> = {
   syllabus: { label: 'Pack from link or PDF (Search, URL context)', mode: 'ONLY_IN_CLOUD' },
   tts: { label: 'Pip speaks (Gemini TTS)', mode: 'ONLY_IN_CLOUD' },
   photo_notes: { label: 'Read a photo of notes', mode: 'PREFER_ON_DEVICE' },
+  pip_head: { label: "Inside Pip's head", mode: 'PREFER_ON_DEVICE' },
+  moderation: { label: 'Hall of lessons check', mode: 'ONLY_IN_CLOUD' },
   class_report: { label: 'Class report for teachers', mode: 'ONLY_IN_CLOUD' },
 }
 

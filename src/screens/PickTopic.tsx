@@ -2,7 +2,7 @@
 // New topic: build exam (cloud) -> probe (device) -> "Pip got N of M wrong. Teach him."
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowRight, Cloud, Cpu, FileText, Hash, Loader2, NotebookPen, Sparkles, X } from 'lucide-react'
+import { ArrowRight, Cloud, Cpu, FileText, Hash, Landmark, Loader2, NotebookPen, Sparkles, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useApp } from '@/state'
 import { PACKS } from '@/data/packs'
@@ -15,11 +15,12 @@ import { probe } from '@/ai/probe'
 import { PipAIError } from '@/ai/client'
 import { examFromProbe, majorityVote, MIN_EXAM, pickExam, type Question } from '@/ai/scoring'
 import { rcNumber, rcString } from '@/config/remote'
-import { findPackByClassCode, getProbe, savePack, saveProbe } from '@/lib/db'
+import { findPackByClassCode, getPack, getProbe, savePack, saveProbe } from '@/lib/db'
 import { reportError, track } from '@/firebase'
 import { readMeta } from '@/lib/live'
 import { awardBadge } from '@/lib/progressStore'
 import { BadgeShelf } from '@/components/Badges'
+import { PipMemory } from '@/components/PipMemory'
 import { rcBool } from '@/config/remote'
 import { buildPackFromSource, MAX_NOTES, readPdf, type PdfInput } from '@/ai/syllabus'
 
@@ -274,6 +275,30 @@ export function PickTopic() {
                 Join class
               </Button>
             </form>
+            {rcBool('hall_of_lessons') && (
+              <button onClick={() => d({ type: 'go', screen: 'hall' })} className="mt-3 inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink">
+                <Landmark className="size-4" /> Read lessons that made Pip pass in the Hall of lessons
+              </button>
+            )}
+
+            {rcBool('pip_forgets') && (
+              <PipMemory
+                busy={busy}
+                onReteach={async (packId, name) => {
+                  // Built-in packs are bundled; your own packs come from Firestore.
+                  const builtIn = PACKS.find((p) => p.id === packId)
+                  if (builtIn) return prepare(builtIn.id, builtIn.topic, builtIn.questions, null)
+                  try {
+                    const pack = await getPack(packId)
+                    if (pack) return prepare(packId, pack.topic, pack.questions, pack.classCode)
+                  } catch {
+                    // fall through
+                  }
+                  setTopic(name)
+                  toast('That topic is not saved. Build it again to re-teach Pip.')
+                }}
+              />
+            )}
 
             <BadgeShelf />
           </motion.div>

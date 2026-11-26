@@ -56,6 +56,13 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   // ---- Priority 3 ----
   // Live Teach-off: a class teaches Pip at once; projector view with presence and a live leaderboard.
   live_teachoff: true,
+  // ---- Optional extras ----
+  // Inside Pip's head: what Pip believes after a lesson (on device when possible).
+  pip_head: true,
+  // Pip forgets: memory of a topic fades over days unless you re-teach it.
+  pip_forgets: true,
+  // Hall of lessons: share a lesson that made Pip pass, after an AI moderation check.
+  hall_of_lessons: true,
   // Cloud Functions (need the Blaze plan). Turn on after `firebase deploy --only functions`:
   // server-side class stats, roles, and the Genkit weekly teacher report.
   server_stats: false,
@@ -72,4 +79,6 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   prompt_source_rules: '',
   prompt_class_report: '',
   prompt_tts: '',
+  prompt_pip_head: '',
+  prompt_moderation: '',
 }
