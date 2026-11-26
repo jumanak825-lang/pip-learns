@@ -5,10 +5,12 @@
 // - PDF: sent inline as a document part. Flag `pdf_packs`.
 import type { Part } from 'firebase/ai'
 import { InferenceMode, lastJson, runCall, runModel } from './client'
-import { buildExamPrompt, examSchema, examZod } from './prompts'
+import { examSchema, examZod, MAX_NOTES, SOURCE_JSON_TAIL, sourcePrompt } from './prompts'
 import { finishExam } from './buildExam'
 import type { Question } from './scoring'
 import { rcBool, rcNumber, rcString } from '../config/remote'
+
+export { MAX_NOTES }
 
 export interface SourceLink {
   uri: string
@@ -40,33 +42,6 @@ export function isHttpUrl(s: string): boolean {
   }
 }
 
-function sourcePrompt(topic: string, count: number, url: string | null, pdf: PdfInput | null, search = false, notes: string | null = null): string {
-  const where = [url && `the page at ${url}`, pdf && `the attached PDF "${pdf.name}"`, notes && 'the NOTES below']
-    .filter(Boolean)
-    .join(' and ')
-  return `${buildExamPrompt(topic, count)}
-- Base every question on ${where}. Cover its main ideas, in the order it teaches them.
-- Build questions on what is specific to this source: its own examples, results, cases and rules.
-  Ask why something happened, what the source's rule predicts for a new case, or which result matches
-  which idea. Never ask about setting details that do not matter for understanding (room numbers,
-  dates, temperatures of the room, who was in which group). Every answer must follow from the source.
-- Only ask about ideas the source explains.${search ? ' Use Google Search only to double-check facts.' : ''}${
-    notes ? `
-
-NOTES:
-"""
-${notes.trim().slice(0, MAX_NOTES)}
-"""` : ''
-  }`
-}
-
-/** Pasted notes are capped so one request stays small. */
-export const MAX_NOTES = 30_000
-
-const JSON_TAIL = `
-Reply with one JSON object and nothing else:
-{"questions":[{"stem":"...","options":["...","...","...","..."],"correct":0,"tags":["","tag-a","tag-b","tag-c"]}]}`
-
 export async function buildPackFromSource(
   topic: string,
   src: { url?: string; pdf?: PdfInput; notes?: string },
@@ -90,7 +65,7 @@ export async function buildPackFromSource(
         mime: 'application/json',
         thinkingBudget: rcNumber('thinking_budget_exam'),
       },
-      [sourcePrompt(topic, count, null, pdf, false, notes), ...pdfPart],
+      [sourcePrompt(topic, count, { url: null, pdfName: pdf?.name ?? null, notes, search: false }), ...pdfPart],
       examZod,
     )
     return { questions: await finishExam(topic, data.questions), sources: [], searchHtml: null }
@@ -111,7 +86,7 @@ export async function buildPackFromSource(
         thinkingBudget: rcNumber('thinking_budget_exam'),
         tools: search ? [{ urlContext: {} }, { googleSearch: {} }] : [{ urlContext: {} }],
       },
-      [sourcePrompt(topic, count, url, pdf, search, notes) + JSON_TAIL, ...pdfPart],
+      [sourcePrompt(topic, count, { url, pdfName: pdf?.name ?? null, notes, search }) + SOURCE_JSON_TAIL, ...pdfPart],
       (res) => {
         const exam = examZod.parse(lastJson(res.text()))
         const meta = res.candidates?.[0]?.groundingMetadata

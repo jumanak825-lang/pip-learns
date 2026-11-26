@@ -2,9 +2,8 @@
 // After an exam is built, questions that involve numbers are re-solved by running Python in the
 // cloud. A question whose computed answer does not match its key is dropped, so Pip is never
 // marked wrong against a bad key. Feature flag: `verify_numeric_keys`.
-import { z } from 'zod'
 import { InferenceMode, lastJson, runModel } from './client'
-import { formatQuestion } from './prompts'
+import { formatQuestion, keyChecksZod, verifyKeysPrompt } from './prompts'
 import { CHOICES, type Question } from './scoring'
 import { rcString } from '../config/remote'
 
@@ -14,10 +13,6 @@ const digits = /\d/
 export function isNumeric(q: Pick<Question, 'stem' | 'options'>): boolean {
   return digits.test(q.stem) && q.options.filter((o) => digits.test(o)).length >= 2
 }
-
-const checksZod = z.object({
-  checks: z.array(z.object({ n: z.number().int(), answer: z.enum([...CHOICES, 'none']) })),
-})
 
 export interface KeyCheck<Q> {
   kept: Q[]
@@ -42,16 +37,9 @@ export async function verifyNumericKeys<Q extends Omit<Question, 'id'>>(question
         temperature: 0,
         tools: [{ codeExecution: {} }],
       },
-      `Solve each multiple choice question below. For every question that needs a calculation,
-write and run Python code to compute the answer. Do not trust mental arithmetic.
-
-${list}
-
-After running the code, end your reply with one JSON object and nothing after it:
-{"checks":[{"n":1,"answer":"A"}]}
-Use "none" when no option matches the computed answer.`,
+      verifyKeysPrompt(list),
       (res) => {
-        const parsed = checksZod.parse(lastJson(res.text()))
+        const parsed = keyChecksZod.parse(lastJson(res.text()))
         const parts = res.candidates?.[0]?.content.parts ?? []
         // Response parts may or may not carry the SDK's `type` tag, so check the field itself too.
         const ranCode = parts.filter((p) => p.type === 'executableCode' || 'executableCode' in p).length

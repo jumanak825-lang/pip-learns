@@ -262,3 +262,6 @@ ${HINT_RETURN[style]}
 Plain English. No em dashes.`
   return base.replace('{topic}', topic).replace('{lesson}', lesson.trim()).replace('{mistakes}', mistakes)
 }
+
+// Extra features' prompts and schemas.
+export * from './extras'

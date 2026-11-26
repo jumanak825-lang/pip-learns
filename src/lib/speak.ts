@@ -4,6 +4,7 @@
 // Latest wins: a new line stops the one playing, so Pip never lags behind the exam.
 import { useSyncExternalStore } from 'react'
 import { InferenceMode, runModel } from '../ai/client'
+import { ttsPrompt } from '../ai/prompts'
 import { rcString } from '../config/remote'
 
 const KEY = 'pip.voice.on'
@@ -81,7 +82,7 @@ function geminiClip(text: string): Promise<Float32Array> {
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: rcString('tts_voice') || 'Puck' } } },
       },
     },
-    `Say this like a bright, curious young student, quickly and warmly: ${text}`,
+    ttsPrompt(text),
     (res) => {
       const part = res.candidates?.[0]?.content?.parts?.find((x) => 'inlineData' in x && x.inlineData)
       const data = part && 'inlineData' in part ? part.inlineData?.data : undefined

@@ -1,0 +1,159 @@
+// Prompts and schemas for the extra AI features (function calling, code execution, packs from a
+// source, class report, voice). Like the core prompts, each text prompt can be replaced from
+// Remote Config: set the key to a template using the {placeholders} named below.
+import { Schema } from 'firebase/ai'
+import { z } from 'zod'
+import { rcString } from '../../config/remote'
+import { CHOICES } from '../scoring'
+import { buildExamPrompt } from './index'
+
+/** Use the Remote Config template for `key` if set, filling {name} placeholders; else the built-in text. */
+function withOverride(key: string, vars: Record<string, string | number>, builtIn: () => string): string {
+  const t = rcString(key)
+  if (!t) return builtIn()
+  return t.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m))
+}
+
+// ---------- Tutor tools (function calling) ----------
+
+export const MAX_HIGHLIGHTS = 3
+
+export const tutorToolDeclarations = [
+  {
+    functionDeclarations: [
+      {
+        name: 'highlightSentence',
+        description:
+          'Mark one numbered sentence of the lesson that caused a wrong answer, because it is false, misleading or too vague. Call once per sentence.',
+        parameters: Schema.object({
+          properties: {
+            sentence: Schema.integer({ description: 'The sentence number from the numbered lesson.' }),
+            why: Schema.string({
+              description:
+                'Under 15 words. A question to the learner that points at the problem in this sentence, for example "Does weight alone decide if something sinks?" Never state the correct fact.',
+            }),
+          },
+        }),
+      },
+      {
+        name: 'addPractice',
+        description:
+          'Add one short multiple choice practice question for the learner on the idea the lesson got wrong or left out.',
+        parameters: Schema.object({
+          properties: {
+            stem: Schema.string({ description: 'Under 25 words. Not a copy of an exam question.' }),
+            options: Schema.array({ items: Schema.string(), description: 'Exactly 4 short options.' }),
+            correct: Schema.integer({ description: 'Index 0 to 3 of the correct option.' }),
+            explain: Schema.string({ description: 'One sentence explaining why the correct option is right.' }),
+          },
+        }),
+      },
+    ],
+  },
+]
+
+export const highlightZod = z.object({ sentence: z.number().int(), why: z.string().min(2) })
+export const practiceZod = z.object({
+  stem: z.string().min(3),
+  options: z.array(z.string().min(1)).length(4),
+  correct: z.number().int().min(0).max(3),
+  explain: z.string().min(3),
+})
+
+/** Remote Config `prompt_tutor_tools`: {topic}, {lesson} (numbered), {mistakes}, {max}. */
+export function tutorToolsPrompt(topic: string, numberedLesson: string, mistakes: string): string {
+  return withOverride('prompt_tutor_tools', { topic, lesson: numberedLesson, mistakes, max: MAX_HIGHLIGHTS }, () =>
+    `A learner taught a small AI student about "${topic}". The student only knows the lesson, so its
+wrong answers point to sentences in the lesson that are false, misleading or too vague.
+
+LESSON (numbered sentences):
+${numberedLesson}
+
+WRONG ANSWERS (grouped by misconception):
+${mistakes}
+
+Do both:
+1. Call highlightSentence for each sentence (at most ${MAX_HIGHLIGHTS}) that caused a wrong answer.
+   If the problem is something the lesson never says, do not highlight anything for it.
+2. Call addPractice exactly once, on the idea the lesson most needs to fix.
+The learner must still work out the fix. In "why", ask a pointed question; never state the correct fact.
+Plain English. No em dashes.`,
+  )
+}
+
+// ---------- Verify numeric keys (code execution) ----------
+
+export const keyChecksZod = z.object({
+  checks: z.array(z.object({ n: z.number().int(), answer: z.enum([...CHOICES, 'none']) })),
+})
+
+/** Remote Config `prompt_verify_keys`: {questions}. Must still end with the JSON shape below. */
+export function verifyKeysPrompt(numberedQuestions: string): string {
+  return withOverride('prompt_verify_keys', { questions: numberedQuestions }, () =>
+    `Solve each multiple choice question below. For every question that needs a calculation,
+write and run Python code to compute the answer. Do not trust mental arithmetic.
+
+${numberedQuestions}
+
+After running the code, end your reply with one JSON object and nothing after it:
+{"checks":[{"n":1,"answer":"A"}]}
+Use "none" when no option matches the computed answer.`,
+  )
+}
+
+// ---------- Packs from a source (PDF, notes, link) ----------
+
+/** Pasted notes are capped so one request stays small. */
+export const MAX_NOTES = 30_000
+
+/** Remote Config `prompt_source_rules`: replaces only the source rules added after the exam prompt. */
+export function sourcePrompt(
+  topic: string,
+  count: number,
+  src: { url: string | null; pdfName: string | null; notes: string | null; search: boolean },
+): string {
+  const where = [src.url && `the page at ${src.url}`, src.pdfName && `the attached PDF "${src.pdfName}"`, src.notes && 'the NOTES below']
+    .filter(Boolean)
+    .join(' and ')
+  const rules = withOverride('prompt_source_rules', { where }, () =>
+    `- Base every question on ${where}. Cover its main ideas, in the order it teaches them.
+- Build questions on what is specific to this source: its own examples, results, cases and rules.
+  Ask why something happened, what the source's rule predicts for a new case, or which result matches
+  which idea. Never ask about setting details that do not matter for understanding (room numbers,
+  dates, temperatures of the room, who was in which group). Every answer must follow from the source.
+- Only ask about ideas the source explains.${src.search ? ' Use Google Search only to double-check facts.' : ''}`,
+  )
+  const notes = src.notes ? `\n\nNOTES:\n"""\n${src.notes.trim().slice(0, MAX_NOTES)}\n"""` : ''
+  return `${buildExamPrompt(topic, count)}\n${rules}${notes}`
+}
+
+/** Tools cannot be combined with a response schema, so link packs ask for JSON in the text. */
+export const SOURCE_JSON_TAIL = `
+Reply with one JSON object and nothing else:
+{"questions":[{"stem":"...","options":["...","...","...","..."],"correct":0,"tags":["","tag-a","tag-b","tag-c"]}]}`
+
+// ---------- Class report for teachers ----------
+
+export const classReportSchema = Schema.object({ properties: { summary: Schema.string(), nextStep: Schema.string() } })
+export const classReportZod = z.object({ summary: z.string().min(10), nextStep: z.string().min(5) })
+
+/** Remote Config `prompt_class_report`: {topic}, {misconceptions}. */
+export function classReportPrompt(topic: string, misconceptions: string): string {
+  return withOverride('prompt_class_report', { topic, misconceptions }, () =>
+    `You help a teacher. Students taught a small AI student about "${topic}". These are the most common
+misconceptions in their lessons (count of student exams that showed each one):
+${misconceptions}
+
+Return:
+- summary: two or three plain sentences on what the class mostly gets wrong.
+- nextStep: one concrete idea for the next lesson.
+Never mention individual students. Plain English. No em dashes.`,
+  )
+}
+
+// ---------- Pip's voice (Gemini TTS) ----------
+
+/** Remote Config `prompt_tts`: {text}. The style direction for Pip's voice. */
+export function ttsPrompt(text: string): string {
+  return withOverride('prompt_tts', { text }, () => `Say this like a bright, curious young student, quickly and warmly: ${text}`)
+}
