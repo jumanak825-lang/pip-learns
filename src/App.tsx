@@ -15,6 +15,7 @@ import { Live } from './screens/Live'
 import { LivePresence } from './components/LivePresence'
 import { OfflinePill } from './components/OfflinePill'
 import { AccountButton } from './components/AccountButton'
+import { UpdateBanner } from './components/UpdateBanner'
 import { cn } from './lib/utils'
 
 const STEPS: { key: Screen; label: string }[] = [
@@ -29,6 +30,7 @@ export default function App() {
   const stepIdx = STEPS.findIndex((x) => x.key === s.screen)
   return (
     <div className="flex min-h-screen flex-col">
+      <UpdateBanner />
       <header className="sticky top-0 z-30 border-b border-line bg-paper/85 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:px-6">
           <button

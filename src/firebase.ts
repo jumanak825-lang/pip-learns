@@ -27,7 +27,7 @@ import { breadcrumbs, getCrashlytics, log as crashLog, recordError, type Crashly
 import { REMOTE_DEFAULTS } from './config/remoteDefaults'
 
 /** Shown in Crashlytics so errors can be tied to a release. Keep in step with package.json. */
-export const APP_VERSION = '0.2.0'
+export const APP_VERSION = '0.3.0'
 
 const env = import.meta.env
 export const firebaseConfig = {
@@ -61,6 +61,12 @@ export interface Services {
 }
 
 let services: Services | null = null
+
+/** Resolves once Remote Config has fetched (or failed to), so flags like minimum_version are fresh. */
+let rcReadyResolve: (p: Promise<void>) => void = () => undefined
+export const rcReady: Promise<void> = new Promise((r) => {
+  rcReadyResolve = (p) => void p.then(r)
+})
 
 export function fb(): Services {
   if (services) return services
@@ -124,7 +130,7 @@ export function fb(): Services {
   void analyticsSupported().then((ok) => {
     if (ok && services && firebaseConfig.measurementId) services.analytics = getAnalytics(app)
   })
-  void fetchAndActivate(rc).catch(() => undefined)
+  rcReadyResolve(fetchAndActivate(rc).then(() => undefined, () => undefined))
 
   return services
 }

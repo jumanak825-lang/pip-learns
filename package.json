@@ -1,6 +1,6 @@
 {
   "name": "pip",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Pip: learn by teaching a small on-device AI student. Firebase AI Logic hybrid inference.",
   "scripts": {
     "dev": "vite",
