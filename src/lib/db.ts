@@ -6,7 +6,6 @@ import {
   doc,
   getDoc,
   getDocs,
-  increment,
   limit,
   orderBy,
   query,
@@ -107,18 +106,29 @@ export async function saveAttempt(a: AttemptDoc): Promise<string | null> {
   return ref.id
 }
 
-/** Members add 1 per misconception tag to their class stats. Never lesson text. */
-export async function bumpClassStats(classCode: string, packId: string, tags: string[]): Promise<void> {
+/**
+ * Fallback when Pip's server is unavailable: one vote per saved exam attempt with its misconception
+ * tags (never lesson text). The rules check the attempt exists, is the voter's own and is for this
+ * pack, and each attempt can vote once, so nobody can inflate the counts.
+ */
+export async function addClassVote(classCode: string, packId: string, attemptId: string, uid: string, tags: string[]): Promise<void> {
   if (!ok() || tags.length === 0) return
-  const counts: Record<string, ReturnType<typeof increment>> = {}
-  for (const t of new Set(tags)) counts[t] = increment(1)
-  await setDoc(doc(fb().db, 'classes', classCode, 'stats', packId), counts, { merge: true })
+  await setDoc(doc(fb().db, 'classes', classCode, 'stats', packId, 'votes', attemptId), {
+    uid,
+    tags: [...new Set(tags)].slice(0, 12),
+    createdAt: serverTimestamp(),
+  })
 }
 
+/** Class totals: counts from Pip's server plus the client votes. */
 export async function getClassStats(classCode: string, packId: string): Promise<Record<string, number>> {
   if (!ok()) return {}
-  const s = await getDoc(doc(fb().db, 'classes', classCode, 'stats', packId))
-  return (s.data() as Record<string, number> | undefined) ?? {}
+  const ref = doc(fb().db, 'classes', classCode, 'stats', packId)
+  const [s, votes] = await Promise.all([getDoc(ref), getDocs(query(collection(ref, 'votes'), limit(2000)))])
+  const out: Record<string, number> = {}
+  for (const [k, v] of Object.entries((s.data() as Record<string, unknown> | undefined) ?? {})) if (typeof v === 'number') out[k] = v
+  for (const v of votes.docs) for (const t of (v.get('tags') as unknown[]) ?? []) if (typeof t === 'string') out[t] = (out[t] ?? 0) + 1
+  return out
 }
 
 export function newClassCode(): string {

@@ -13,7 +13,7 @@ import { FieldValue } from 'firebase-admin/firestore'
 import { admin, auth, db, messaging, projectId, readServiceAccount } from '../lib/admin.mjs'
 import { hasGemini } from '../lib/gemini.mjs'
 import { reminderFor } from '../lib/shared.mjs'
-import { teacherReports } from '../lib/work.mjs'
+import { classCounts, teacherReports } from '../lib/work.mjs'
 
 const APP_URL = process.env.APP_URL || 'https://pip-hackathon.web.app/'
 const only = process.argv[2] || 'all'
@@ -110,8 +110,8 @@ export async function bigQueryExport() {
   for (const d of packDocs) {
     const code = d.get('classCode')
     if (!code) continue
-    const s = (await store.doc(`classes/${code}/stats/${d.id}`).get()).data() ?? {}
-    for (const [tag, count] of Object.entries(s)) if (typeof count === 'number') stats.push({ pack_id: d.id, tag, count })
+    const s = await classCounts(code, d.id)
+    for (const [tag, count] of Object.entries(s)) stats.push({ pack_id: d.id, tag, count })
   }
 
   // Load jobs (not streaming inserts): they work in the free BigQuery sandbox.

@@ -126,17 +126,29 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Teachers read totals. Members may write counters for a real class pack, and may
-    // only touch the pack's own misconception tags (max 12 per write).
-    // TODO(P3): rules cannot check "+1 per key" across arbitrary keys. Move increments to a
-    // Cloud Function (stats aggregation) and make this collection read-only for clients.
+    // Class misconception totals. Counters are written only by Pip's server (Admin SDK), once per
+    // attempt. Fallback when the server is down: one vote per saved attempt, checked against the
+    // attempt itself (the voter's own, for this pack), created once, never changed.
     match /classes/{code}/stats/{packId} {
       function pack() { return get(/databases/$(database)/documents/packs/$(packId)).data; }
-      allow read: if signedIn() && pack().ownerUid == request.auth.uid && pack().classCode == code;
-      allow create, update: if signedIn()
-        && pack().classCode == code
-        && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().size() <= 12;
-      allow delete: if false;
+      function isTeacher() { return signedIn() && pack().ownerUid == request.auth.uid && pack().classCode == code; }
+      allow read: if isTeacher();
+      allow write: if false;
+
+      match /votes/{attemptId} {
+        function attempt() { return get(/databases/$(database)/documents/attempts/$(attemptId)).data; }
+        allow read: if isTeacher();
+        allow create: if signedIn()
+          && pack().classCode == code
+          && request.resource.data.keys().hasOnly(['uid', 'tags', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.tags is list
+          && request.resource.data.tags.size() >= 1 && request.resource.data.tags.size() <= 12
+          && request.resource.data.createdAt == request.time
+          && attempt().uid == request.auth.uid
+          && attempt().packId == packId;
+        allow update, delete: if false;
+      }
     }
   }
 }

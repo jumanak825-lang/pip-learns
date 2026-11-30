@@ -38,6 +38,8 @@ export async function processAttempt(uid, attemptId) {
   const counted = await store.runTransaction(async (tx) => {
     const mark = store.doc(`statsDone/${attemptId}`)
     if ((await tx.get(mark)).exists) return false
+    // Already counted by the client fallback (a verified vote for this attempt).
+    if ((await tx.get(store.doc(`classes/${pack.classCode}/stats/${a.packId}/votes/${attemptId}`))).exists) return false
     tx.create(mark, { packId: a.packId, at: FieldValue.serverTimestamp() })
     if (tags.length) {
       const inc = {}
@@ -136,7 +138,7 @@ export async function teacherReports(ownerUid) {
   const out = []
   for (const p of packs) {
     const pack = p.data()
-    const stats = (await store.doc(`classes/${pack.classCode}/stats/${p.id}`).get()).data() ?? {}
+    const stats = await classCounts(pack.classCode, p.id)
     if (Object.keys(stats).length === 0) continue
     const report = await reportFlow()({ topic: pack.topic, stats, model })
     await store.doc(`reports/${pack.ownerUid}_${p.id}_${report.week}`).set({
@@ -148,6 +150,16 @@ export async function teacherReports(ownerUid) {
     })
     out.push({ ownerUid: pack.ownerUid, packId: p.id, topic: pack.topic, ...report })
   }
+  return out
+}
+
+/** Class totals: server counters plus client fallback votes (one per attempt). */
+export async function classCounts(code, packId) {
+  const ref = db().doc(`classes/${code}/stats/${packId}`)
+  const [s, votes] = await Promise.all([ref.get(), ref.collection('votes').limit(5000).get()])
+  const out = {}
+  for (const [k, v] of Object.entries(s.data() ?? {})) if (typeof v === 'number') out[k] = v
+  for (const v of votes.docs) for (const t of v.get('tags') ?? []) if (typeof t === 'string') out[t] = (out[t] ?? 0) + 1
   return out
 }
 

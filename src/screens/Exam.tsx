@@ -10,7 +10,7 @@ import { SourceBadge } from '@/components/SourceBadge'
 import { runExam } from '@/ai/pipExam'
 import { PipAIError } from '@/ai/client'
 import { CHOICES, groupByMisconception, scoreExam, type ExamAnswer } from '@/ai/scoring'
-import { bumpClassStats, saveAttempt } from '@/lib/db'
+import { addClassVote, saveAttempt } from '@/lib/db'
 import { callServer, serverStatus } from '@/lib/server'
 import { reportLiveScore } from '@/lib/live'
 import { recordExamProgress } from '@/lib/progressStore'
@@ -73,10 +73,10 @@ export function Exam() {
           const uid = s.uid
           const packId = s.packId
           const classCode = s.classCode
-          const clientStats = () => {
-            if (!classCode) return
+          const clientStats = (attemptId: string | null) => {
+            if (!classCode || !attemptId) return
             const tags = groupByMisconception(s.exam, all).map((g) => g.tag)
-            void bumpClassStats(classCode, packId, tags).catch((err) => console.warn('[pip] could not update class stats', String(err)))
+            void addClassVote(classCode, packId, attemptId, uid, tags).catch((err) => console.warn('[pip] could not update class stats', String(err)))
           }
           void (async () => {
             const id = await saveAttempt({
@@ -92,12 +92,12 @@ export function Exam() {
             })
             if (!classCode) return
             // Class packs: Pip's server counts the stats once (and embeds the lesson for vector
-            // search) when it is configured; otherwise the client adds its counters as before.
+            // search) when it is configured; otherwise the client adds one verified vote for this attempt.
             const server = id && navigator.onLine ? (await serverStatus()).admin : false
-            if (!server) return clientStats()
+            if (!server) return clientStats(id)
             await callServer('/api/attempt', { attemptId: id }).catch((err) => {
               console.warn('[pip] server stats failed, counting on the client', String(err))
-              clientStats()
+              clientStats(id)
             })
           })()
         }
