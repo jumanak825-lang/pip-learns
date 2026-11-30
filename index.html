@@ -13,6 +13,41 @@
       href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=swap"
       rel="stylesheet"
     />
+    <script>
+      // If the app's code fails to load (for example a deploy swapped the files mid-load), reload once
+      // to fetch the new page instead of staying blank.
+      ;(function () {
+        var KEY = 'pip.reloaded'
+        function retry() {
+          try {
+            if (sessionStorage.getItem(KEY)) return
+            sessionStorage.setItem(KEY, '1')
+          } catch (e) {
+            return
+          }
+          location.reload()
+        }
+        window.addEventListener(
+          'error',
+          function (e) {
+            var t = e.target
+            if (t && (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && t.rel === 'stylesheet'))) retry()
+          },
+          true,
+        )
+        setTimeout(function () {
+          var r = document.getElementById('root')
+          if (r && !r.hasChildNodes()) retry()
+        }, 15000)
+        window.addEventListener('load', function () {
+          setTimeout(function () {
+            try {
+              sessionStorage.removeItem(KEY)
+            } catch (e) {}
+          }, 30000)
+        })
+      })()
+    </script>
     <title>Pip</title>
   </head>
   <body>
