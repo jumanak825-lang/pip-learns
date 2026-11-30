@@ -79,12 +79,19 @@ export function cosineDistance(a, b) {
  * threshold, and make them one group. `nearest(item)` returns ids (Firestore findNearest in the
  * server; a plain scan in tests).
  */
-export async function groupBy(items, nearest) {
+/** The mistakes a lesson led Pip into (sorted tags); '' means Pip made none. */
+export const ideaKey = (item) => [...new Set(item.tags ?? [])].sort().join('|')
+
+/** Same idea: the lessons led Pip into exactly the same mistakes (or both into none). */
+export const sameIdea = (a, b) => ideaKey(a) === ideaKey(b)
+
+export async function groupBy(items, nearest, same = () => true) {
   const left = new Map(items.map((it) => [it.id, it]))
   const groups = []
   for (const it of items) {
     if (!left.has(it.id)) continue
-    const ids = (await nearest(it)).filter((id) => left.has(id))
+    // Close in meaning AND the same mistakes: a right and a wrong lesson never share a group.
+    const ids = (await nearest(it)).filter((id) => left.has(id) && same(it, left.get(id)))
     if (!ids.includes(it.id)) ids.unshift(it.id)
     const members = ids.map((id) => left.get(id))
     for (const id of ids) left.delete(id)

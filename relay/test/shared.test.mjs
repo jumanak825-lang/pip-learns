@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { attemptTags, cosineDistance, groupBy, memoryStrength, reminderFor, topTags, weekKey } from '../lib/shared.mjs'
+import { attemptTags, cosineDistance, groupBy, sameIdea, memoryStrength, reminderFor, topTags, weekKey } from '../lib/shared.mjs'
 import { attemptRow } from '../jobs/daily.mjs'
 import { readServiceAccount } from '../lib/admin.mjs'
 
@@ -58,4 +58,17 @@ test('readServiceAccount accepts JSON or base64, rejects partial keys', () => {
   assert.equal(readServiceAccount(Buffer.from(JSON.stringify(sa)).toString('base64')).client_email, 'e')
   assert.equal(readServiceAccount(''), null)
   assert.throws(() => readServiceAccount('{"project_id":"p"}'))
+})
+
+test('groupBy keeps right and wrong lessons apart even when the wording is close', async () => {
+  const v = [1, 0, 0]
+  const items = [
+    { id: 'wrong1', v, tags: ['lighter-floats'] },
+    { id: 'wrong2', v, tags: ['lighter-floats'] },
+    { id: 'right', v, tags: [] },
+    { id: 'other', v, tags: ['air-floats', 'lighter-floats'] },
+  ]
+  const groups = await groupBy(items, async (it) => items.filter((o) => cosineDistance(it.v, o.v) < 0.12).map((o) => o.id), sameIdea)
+  const ids = groups.map((g) => g.map((x) => x.id).sort().join(','))
+  assert.deepEqual(ids, ['wrong1,wrong2', 'right', 'other'])
 })

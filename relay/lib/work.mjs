@@ -3,7 +3,7 @@
 // teacher reports.
 import { FieldValue } from 'firebase-admin/firestore'
 import { auth, db } from './admin.mjs'
-import { attemptTags, cosineDistance, groupBy } from './shared.mjs'
+import { attemptTags, cosineDistance, groupBy, sameIdea } from './shared.mjs'
 import { embed, groupLabel, hasGemini, reportFlow } from './gemini.mjs'
 import { rc } from './config.mjs'
 
@@ -100,11 +100,11 @@ export async function similarGroups(uid, packId) {
   }
   let groups
   try {
-    groups = await groupBy(items, nearest)
+    groups = await groupBy(items, nearest, sameIdea)
   } catch (e) {
     // Index still building, or not created yet: same grouping with a plain scan.
     console.warn('[pip] findNearest failed, scanning instead:', e.message)
-    groups = await groupBy(items, async (it) => items.filter((o) => cosineDistance(it.vector, o.vector) < SAME).map((o) => o.id))
+    groups = await groupBy(items, async (it) => items.filter((o) => cosineDistance(it.vector, o.vector) < SAME).map((o) => o.id), sameIdea)
   }
 
   const model = await rc('cloud_model_report')

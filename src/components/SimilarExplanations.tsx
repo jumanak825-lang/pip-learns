@@ -55,7 +55,7 @@ export function SimilarExplanations({ packId, total }: { packId: string; total: 
       </div>
       {!res ? (
         <p className="mt-2 text-sm text-ink-2">
-          Groups your students&apos; lessons by meaning (vector search), so you can see the few ways the class explains this topic. You see a summary of each group, never a student&apos;s lesson.
+          Groups your students&apos; lessons by meaning (vector search) and by the mistakes they led Pip into, so right and wrong explanations never mix. You see a summary of each group, never a student&apos;s lesson.
         </p>
       ) : res.groups.length === 0 ? (
         <p className="mt-2 text-sm text-ink-3">No lessons to group yet{total ? '. New exams are added as students finish them.' : '.'}</p>
