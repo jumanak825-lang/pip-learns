@@ -290,7 +290,7 @@
     },
     "vapid_key": {
       "defaultValue": {
-        "useInAppDefault": true
+        "value": "BIT0BxhGxr7w6GFHZCjVpvIiLXo0olOGs4zACSbKPPZX1gNmphN6eYQ17H4gu9x65_YBgQF5CDRV8JEXp2rJKHw"
       },
       "valueType": "STRING"
     },

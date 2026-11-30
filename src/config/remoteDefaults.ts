@@ -86,7 +86,8 @@ export const REMOTE_DEFAULTS: Record<string, string | number | boolean> = {
   similar_lessons: true,
   // Pip forgets: web push reminders (FCM). Needs vapid_key (Firebase console, Cloud Messaging).
   push_reminders: true,
-  vapid_key: '',
+  // Web Push public key (public by design; the private half stays in Firebase).
+  vapid_key: 'BIT0BxhGxr7w6GFHZCjVpvIiLXo0olOGs4zACSbKPPZX1gNmphN6eYQ17H4gu9x65_YBgQF5CDRV8JEXp2rJKHw',
   // Opt-in: keep a copy of a notes photo in your account (Firestore, up to about 700 KB).
   save_uploads: true,
   // Prompt overrides: empty string means "use the built-in prompt".
