@@ -17,6 +17,9 @@ on:
       force_report:
         description: 'Run the teacher report even if it is not Monday (1 = yes)'
         default: '0'
+      test_push:
+        description: 'Send a test notification to every opted-in device (1 = yes)'
+        default: '0'
 
 permissions:
   contents: read
@@ -43,4 +46,5 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SMTP_URL: ${{ secrets.SMTP_URL }}
           FORCE_REPORT: ${{ github.event.inputs.force_report || '0' }}
+          PUSH_TEST: ${{ github.event.inputs.test_push || '0' }}
         run: node jobs/daily.mjs ${{ github.event.inputs.job || 'all' }}

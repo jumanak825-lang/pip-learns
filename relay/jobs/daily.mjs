@@ -21,27 +21,30 @@ const log = (...a) => console.log('[pip-jobs]', ...a)
 
 // ---------- 1. Push reminders ----------
 
-export async function pushReminders(now = Date.now()) {
+export async function pushReminders(now = Date.now(), test = process.env.PUSH_TEST === '1') {
   const users = await db().collection('users').where('push.on', '==', true).limit(1000).get()
   let sent = 0
   let dropped = 0
   for (const u of users.docs) {
     const push = u.get('push') ?? {}
-    const t = reminderFor(u.get('progress'), push.reminded, now, push.lastPushAt ?? 0)
-    if (!t || typeof push.token !== 'string') continue
+    // Test mode (manual run only): one test notification to each opted-in device, state unchanged.
+    const t = test ? null : reminderFor(u.get('progress'), push.reminded, now, push.lastPushAt ?? 0)
+    if ((!t && !test) || typeof push.token !== 'string') continue
     try {
       await messaging().send({
         token: push.token,
         webpush: {
-          data: {
-            title: 'Pip is forgetting',
-            body: `Pip is forgetting "${t.m.topic}". A two-minute re-teach brings it back.`,
-            link: APP_URL,
-          },
+          data: t
+            ? {
+                title: 'Pip is forgetting',
+                body: `Pip is forgetting "${t.m.topic}". A two-minute re-teach brings it back.`,
+                link: APP_URL,
+              }
+            : { title: 'Pip test reminder', body: 'Reminders work. Pip will nudge you when a topic starts to fade.', link: APP_URL },
           headers: { TTL: String(20 * 3600), Urgency: 'normal' },
         },
       })
-      await u.ref.update({ [`push.reminded.${t.packId}`]: t.m.last, 'push.lastPushAt': now })
+      if (t) await u.ref.update({ [`push.reminded.${t.packId}`]: t.m.last, 'push.lastPushAt': now })
       sent++
     } catch (e) {
       const code = e.errorInfo?.code ?? e.code
