@@ -12,7 +12,7 @@ import {
   type ToolConfig,
 } from 'firebase/ai'
 import type { ZodType } from 'zod'
-import { fb, reportError, track, traced } from '../firebase'
+import { ensureSignedIn, fb, reportError, track, traced } from '../firebase'
 import { recordCall, type Source, type Stage } from '../lib/telemetry'
 import { cooldownLeft, setCooldown } from '../lib/cooldown'
 import { sleep } from '../lib/utils'
@@ -125,6 +125,19 @@ function parse<T>(text: string, mime: ModelSpec['mime'], zod: ZodType<T>): T {
 }
 
 /**
+ * Cloud calls carry the user's ID token (AI Logic authenticated-users mode). Wait for the anonymous
+ * sign-in to finish first, so a call fired right after the app opens is not rejected with a 401.
+ */
+async function signedIn(mode: InferenceMode): Promise<void> {
+  if (!usesCloud(mode) || !fb().auth || fb().auth.currentUser) return
+  try {
+    await ensureSignedIn()
+  } catch {
+    // offline or blocked: the call itself reports the error
+  }
+}
+
+/**
  * Run one call. On invalid JSON, retry once, then throw a PipAIError with friendly copy.
  */
 export function runCall<T>(
@@ -150,6 +163,7 @@ export async function runStream<T>(
   onText: (soFar: string) => void,
 ): Promise<CallResult<T>> {
   if (usesCloud(spec.mode) && !spec.ownQuota) return runCall(stage, spec, prompt, zod)
+  await signedIn(spec.mode)
   const model = modelFor(spec)
   const t0 = performance.now()
   let text = ''
@@ -212,6 +226,7 @@ export async function runModel<T>(
 ): Promise<CallResult<T>> {
   const model = modelFor(spec)
   const attempt = async (): Promise<CallResult<T>> => {
+    await signedIn(spec.mode)
     if (usesCloud(spec.mode) && !spec.ownQuota) await cloudSlot()
     const t0 = performance.now()
     let source: Source = 'UNKNOWN'
