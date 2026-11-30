@@ -37,11 +37,19 @@ export async function nanoStatus(): Promise<NanoStatus> {
 async function readStatus(): Promise<NanoStatus> {
   const api = lm()
   if (!api) return 'unsupported'
+  // Right after Chrome starts, availability() can take several seconds while the on-device model
+  // service wakes up. A short timeout wrongly said "cannot run" on machines that have Nano, so wait
+  // longer and ask twice before giving up.
+  const ask = (ms: number) =>
+    Promise.race([api.availability(IO), new Promise<string>((r) => setTimeout(() => r('timeout'), ms))])
   try {
-    const s = await Promise.race([
-      api.availability(IO),
-      new Promise<string>((r) => setTimeout(() => r('unavailable'), 4000)),
-    ])
+    let s = await ask(12_000)
+    // A just-started browser can also report "unavailable" for a moment; check once more.
+    if (s === 'timeout' || s === 'unavailable') {
+      await new Promise((r) => setTimeout(r, 3000))
+      s = await ask(12_000)
+    }
+    if (s === 'timeout') return 'unavailable'
     if (s === 'available' || s === 'downloadable' || s === 'downloading' || s === 'unavailable') return s
     // older Chrome builds used "readily" / "after-download"
     if (s === 'readily') return 'available'
