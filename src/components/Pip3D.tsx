@@ -1,7 +1,7 @@
 // Pip in 3D: a small seed-shaped student with round glasses and a sprout. Built from three.js
 // primitives (no model file), so it loads fast and works offline. Follows the pointer, reacts to
 // its mood, waves on hover and jumps when clicked. Loaded lazily; Pip.tsx falls back to the SVG Pip.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { AnimatePresence, motion } from 'motion/react'
@@ -276,7 +276,7 @@ function PipBody({ mood, box, hover, jumpAt }: Props) {
   )
 }
 
-export default function Pip3D({ mood = 'idle', size = 160, className }: { mood?: Mood; size?: number; className?: string }) {
+function Pip3D({ mood = 'idle', size = 160, className }: { mood?: Mood; size?: number; className?: string }) {
   const box = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(true)
   const [hover, setHover] = useState(false)
@@ -362,3 +362,7 @@ export default function Pip3D({ mood = 'idle', size = 160, className }: { mood?:
     </div>
   )
 }
+
+// Re-render only when mood or size change, not on every keystroke in the parent (the canvas re-renders
+// its whole scene when its parent does).
+export default memo(Pip3D)
