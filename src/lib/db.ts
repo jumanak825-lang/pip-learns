@@ -32,6 +32,9 @@ const ok = () => isConfigured
 
 export async function savePack(id: string, pack: PackDoc): Promise<void> {
   if (!ok()) return
+  // A class code is claimed once (classes/{code}); the rules only accept a class pack from the
+  // teacher who owns the code, so nobody can attach their own pack to someone else's class.
+  if (pack.classCode) await setDoc(doc(fb().db, 'classes', pack.classCode), { ownerUid: pack.ownerUid, createdAt: serverTimestamp() })
   await setDoc(doc(fb().db, 'packs', id), { ...pack, createdAt: serverTimestamp() })
 }
 

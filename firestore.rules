@@ -5,27 +5,53 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
 
+    // Owner only. The role is set by Pip's server (Admin SDK and a custom claim); clients cannot
+    // write role fields, even on their own record.
     match /users/{uid} {
-      allow read, write: if isOwner(uid);
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && !request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasAny(['role', 'roleSetAt']);
+    }
+
+    // A class code belongs to the teacher who claimed it first. Claimed once, never changed.
+    match /classes/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && code.size() <= 12
+        && request.resource.data.keys().hasOnly(['ownerUid', 'createdAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Same checks on create and update. A class pack needs a class code its owner claimed.
+    function validPack(d) {
+      return d.keys().hasOnly(['topic', 'ownerUid', 'classCode', 'questions', 'cloudModel', 'sources', 'createdAt'])
+        && d.ownerUid == request.auth.uid
+        && d.topic is string && d.topic.size() > 0 && d.topic.size() <= 120
+        && d.questions is list && d.questions.size() <= 40
+        && d.cloudModel is string && d.cloudModel.size() <= 80
+        && (!('sources' in d) || (d.sources is list && d.sources.size() <= 10))
+        && (d.classCode == null
+          || (d.classCode is string && d.classCode.size() <= 12
+            && get(/databases/$(database)/documents/classes/$(d.classCode)).data.ownerUid == request.auth.uid));
     }
 
     match /packs/{packId} {
       allow read: if signedIn();
-      allow create: if signedIn()
-        && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.topic is string
-        && request.resource.data.topic.size() <= 120
-        && request.resource.data.questions is list
-        && request.resource.data.questions.size() <= 40;
-      allow update, delete: if isOwner(resource.data.ownerUid)
-        && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow create: if signedIn() && validPack(request.resource.data);
+      allow update: if isOwner(resource.data.ownerUid) && validPack(request.resource.data);
+      allow delete: if isOwner(resource.data.ownerUid);
     }
 
     // Doc id is "{uid}_{packId}".
     match /probes/{probeId} {
       allow read: if signedIn() && probeId.split('_')[0] == request.auth.uid;
-      allow write: if signedIn() && probeId.split('_')[0] == request.auth.uid
-        && request.resource.data.uid == request.auth.uid;
+      allow create, update: if signedIn() && probeId.split('_')[0] == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.survivingQuestionIds is list
+        && request.resource.data.survivingQuestionIds.size() <= 40;
+      allow delete: if signedIn() && probeId.split('_')[0] == request.auth.uid;
     }
 
     // Hall of lessons: opt-in sharing of a lesson that made Pip pass, under a generated nickname.
@@ -90,10 +116,13 @@ service cloud.firestore {
     match /attempts/{attemptId} {
       allow read: if isOwner(resource.data.uid);
       allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'packId', 'lesson', 'score', 'answers', 'hint', 'serverStats', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.score is int
+        && request.resource.data.packId is string && request.resource.data.packId.size() <= 120
+        && request.resource.data.score is int && request.resource.data.score >= 0 && request.resource.data.score <= 40
         && request.resource.data.lesson is string
-        && request.resource.data.lesson.size() <= 20000;
+        && request.resource.data.lesson.size() <= 20000
+        && request.resource.data.answers is list && request.resource.data.answers.size() <= 40;
       allow update, delete: if false;
     }
 
