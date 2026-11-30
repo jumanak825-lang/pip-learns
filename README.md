@@ -25,11 +25,19 @@ correct exam, tagging misconceptions and coaching you.
 1. **Pick a topic:** a ready pack, a class code from your teacher, any new topic, or **your own notes**
    (paste them or add a PDF).
 2. **Pre-test:** Pip answers the exam with no lesson, on the device. Questions Pip already knows are dropped.
-3. **Teach:** write, dictate or paste your lesson. Pip raises a hand live when something is unclear.
+3. **Teach:** write, dictate, snap a **photo of your notes** (read on the device), or add text you
+   highlighted on any web page with the **Pip Chrome extension**. Pip raises a hand live when something is
+   unclear, and **Inside Pip's head** shows what Pip now believes, each belief linked to the sentence that
+   taught it.
 4. **Exam:** Pip answers 12 questions one at a time, quoting your lesson as its reason ("You said heavier
    things sink"). Three samples per question, majority wins.
 5. **Feedback:** wrong answers grouped by misconception, one tutor hint, the exact lesson lines that caused
-   them, and a practice question for you. Edit the lesson and re-teach. Your score line climbs.
+   them, a practice question for you, and **Pip's sketch** of what it understood. Edit the lesson and
+   re-teach. Your score line climbs.
+6. **After Pip passes:** a **viva** where the Professor questions you out loud (turn based, or live over
+   the Gemini Live API), and you can share your lesson to the moderated **Hall of lessons**.
+7. **Pip forgets:** what Pip learned fades on a forgetting curve. Streaks, badges and an optional push
+   reminder bring you back to re-teach.
 
 ## Every AI call and its inference mode
 
@@ -47,6 +55,11 @@ All AI runs on **Firebase AI Logic** (`firebase/ai`). Each job has its own model
 | Pack from notes, PDF or link | `ONLY_IN_CLOUD` | **PDF input** and **URL context**; optional **Google Search grounding** (needs a paid plan, off by default) |
 | Pip speaks | `ONLY_IN_CLOUD` | **Gemini TTS** gives Pip a voice; offline it falls back to the browser voice |
 | Class report | `ONLY_IN_CLOUD` | Turns a class's misconception counts into a summary and a next-lesson idea (totals only, never lesson text) |
+| Photo of notes | `PREFER_ON_DEVICE` | **Image input**: Nano reads your handwritten notes on the device (private, free, offline); the cloud reads them without Nano |
+| Inside Pip's head | `PREFER_ON_DEVICE` | Pip lists its beliefs from your lesson, each linked to the sentence that taught it |
+| Pip's sketch | `PREFER_IN_CLOUD` | Pip draws what it understood as simple shapes (JSON), drawn in the browser as an SVG |
+| Professor's viva | `ONLY_IN_CLOUD` | Spoken questions from your lesson, each spoken answer judged; **live mode uses the Gemini Live API** |
+| Hall moderation | `ONLY_IN_CLOUD` | Checks a lesson is on topic, has no personal info and nothing harmful before it is shared |
 
 Rules Pip follows:
 
@@ -73,17 +86,30 @@ presence). Students appear under generated nicknames.
 | Product | What Pip uses it for |
 | --- | --- |
 | AI Logic | All AI above, all four hybrid modes, function calling, code execution, URL context, PDF input, TTS |
-| App Check | reCAPTCHA Enterprise in production, limited-use tokens (replay protection); debug token on localhost only |
-| Authentication | Anonymous sign-in, so anyone can try Pip with no account |
+| App Check | reCAPTCHA Enterprise in production, enforced on AI Logic, Firestore and Auth. Limited-use tokens (replay protection) on the Live relay and the server; AI Logic uses the standard cached token, because an exam makes many calls in a row. Debug token on localhost only |
+| Authentication | Anonymous sign-in, so anyone can try Pip with no account; upgrade to Google sign-in keeps your progress |
 | Cloud Firestore | Packs, probes, attempts, class stats; persistent local cache for offline use |
 | Realtime Database | Live Teach-off presence (`onDisconnect`) and leaderboard |
 | Remote Config | Model names, prompts, samples per question, exam size, thresholds, feature flags for every extra |
 | Google Analytics | `pip_call`, `teach_attempt`, `score_up`, `hint_shown`, `tutor_marked`, `teachoff_*` |
 | A/B Testing | `hint_style` (Socratic question vs worked example), goal event `score_up` |
 | Performance Monitoring | Custom traces `pip_exam_on_device`, `exam_build_cloud`, `hint_cloud` and more |
-| Crashlytics (web, preview) | Uncaught errors, failed AI calls and React render crashes, with breadcrumbs (needs the Blaze plan) |
+| Crashlytics (web, preview) | Wired in, needs the Blaze plan. On the free plan every error goes to Analytics `app_error` and a write-only Firestore `errors/` log, shown in Under the hood |
+| Cloud Messaging | "Pip forgets" web push reminders, opt in; shown by our service worker |
+| Firestore vector search | `findNearest` groups students' lessons by meaning for teachers (no lesson text shown) |
 | Hosting | HTTPS URL, installable PWA, offline app shell via a service worker |
-| Cloud Functions (optional) | Roles, server-side class stats, a weekly Genkit email report. Needs the Blaze plan; off by default |
+
+**Free plan stand-ins (no Blaze needed).** Pip runs entirely on the Spark plan:
+
+| Instead of | Pip uses |
+| --- | --- |
+| Cloud Functions | A small Node server on Render (`relay/`) with Firebase Admin: teacher roles, class stats counted once on the server, vector search. Every call checks the App Check token and the ID token |
+| Scheduled functions and Extensions | A daily GitHub Actions job (`.github/workflows/daily.yml`): push reminders, a **Genkit** weekly teacher report (email via SMTP), and an anonymous export to the **BigQuery** sandbox (no lesson text, hashed user ids) |
+| Cloud Storage | Opt-in copies of notes photos, shrunk to a small JPEG inside an owner-only Firestore document |
+| Google Search grounding | Wikipedia intro facts added to link packs as a free fact check |
+| Image generation | Pip's sketch: the model returns shapes as JSON and the browser draws them |
+| Live API App Check headers | The same Render server relays the Live API WebSocket and adds App Check and Auth headers |
+| Cloud Functions (optional) | `functions/` holds the same work as 2nd gen functions for projects on Blaze; off by default |
 
 ## Run it locally
 
@@ -117,7 +143,11 @@ console prints. Never add localhost to the reCAPTCHA allowed domains.
 5. Open **Under the hood** to see which calls ran on the device and which in the cloud.
 6. Turn Wi-Fi off and reload: the app still opens, and with Nano an exam still runs on the device.
 7. Teachers: click **Teachers**, create a class, start a **Live Teach-off**, and join the code from another
-   browser profile.
+   browser profile. **Group lessons** shows students' explanations grouped by meaning.
+8. After Pip passes, try the **viva**. Click Pip on the home screen: the 3D Pip follows your mouse.
+
+**Chrome extension (optional):** load `extension/` as an unpacked extension (`chrome://extensions`,
+Developer mode, Load unpacked). Highlight text on any page, right click, **Add to Pip's lesson**.
 
 ## Step 0 kill test
 
@@ -153,10 +183,21 @@ What we changed because of these numbers:
 - If too few questions survive, the exam adds ones Pip only sometimes got right (and says so). If Pip
   already knows a topic, the app says so and offers to build the exam from your notes.
 
+## Server and daily jobs (optional)
+
+`relay/` is a small Node server (deployed on Render's free plan) for the Live API relay and the `/api/*`
+routes. Set `FIREBASE_SERVICE_ACCOUNT` (service account JSON) and `GEMINI_API_KEY` as environment variables
+on the host and as GitHub Actions secrets. The app finds the server through `VITE_LIVE_RELAY_URL` or Remote
+Config `server_url`. Without it, the app falls back to client-side work and hides server-only features.
+
+Remote Config: import `remoteconfig.template.json` in the console (Remote Config, menu, Publish from a file).
+Regenerate it with `node scripts/rc-template.mjs`.
+
 ## Tests
 
 ```
 npm test        # unit tests: majority vote, probe filter, scoring, grouping, tool-call parsing, leaderboard
+cd relay && npm test   # server: forgetting curve, reminders, lesson grouping
 npm run build   # type check + production build (also writes the service worker)
 ```
 
