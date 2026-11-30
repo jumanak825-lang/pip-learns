@@ -1,10 +1,55 @@
-// Pip: a small seed-shaped student with a sprout on top. Pure SVG, animated with Motion.
+// Pip: a small seed-shaped student with a sprout on top. Large Pips render in 3D (Pip3D, three.js,
+// loaded lazily); small ones, reduced motion and machines without WebGL use the SVG Pip below.
+import { Component, lazy, Suspense, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { cn } from '@/lib/utils'
 
 export type Mood = 'idle' | 'thinking' | 'happy' | 'confused' | 'sad' | 'sleepy'
 
-export function Pip({ mood = 'idle', size = 160, className }: { mood?: Mood; size?: number; className?: string }) {
+const Pip3D = lazy(() => import('./Pip3D'))
+
+let webgl: boolean | null = null
+export function can3d(): boolean {
+  if (webgl !== null) return webgl
+  try {
+    if (typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return (webgl = false)
+    const c = document.createElement('canvas')
+    const gl = c.getContext('webgl2') ?? c.getContext('webgl')
+    webgl = Boolean(gl)
+    ;(gl as WebGLRenderingContext | null)?.getExtension('WEBGL_lose_context')?.loseContext()
+  } catch {
+    webgl = false
+  }
+  return webgl
+}
+
+class Fallback extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch() {
+    webgl = false
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children
+  }
+}
+
+export function Pip(props: { mood?: Mood; size?: number; className?: string; flat?: boolean }) {
+  const size = props.size ?? 160
+  const flat = <Pip2D {...props} />
+  if (props.flat || size < 100 || !can3d()) return flat
+  return (
+    <Fallback fallback={flat}>
+      <Suspense fallback={flat}>
+        <Pip3D mood={props.mood} size={size} className={props.className} />
+      </Suspense>
+    </Fallback>
+  )
+}
+
+export function Pip2D({ mood = 'idle', size = 160, className }: { mood?: Mood; size?: number; className?: string }) {
   const bob =
     mood === 'happy'
       ? { y: [0, -10, 0], rotate: [0, -3, 3, 0] }

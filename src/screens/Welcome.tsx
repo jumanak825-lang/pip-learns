@@ -1,12 +1,13 @@
 // Screen 1: Welcome and setup. Anonymous sign-in, Nano status, download from a click.
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
-import { ArrowRight, Cloud, Cpu, Download, Loader2, TriangleAlert } from 'lucide-react'
+import { ArrowRight, Cloud, Cpu, Download, Loader2, Sparkles, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { useApp } from '@/state'
 import { Pip } from '@/components/Pip'
 import { Button } from '@/components/ui/button'
-import { Card, Eyebrow } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
+import { Scribble, Sticker } from '@/components/ui/sticker'
 import { Progress } from '@/components/ui/progress'
 import { downloadNano, nanoStatus } from '@/ai/nano'
 import { STANDIN_LABEL } from '@/ai/learner'
@@ -47,40 +48,8 @@ export function Welcome() {
     d({ type: 'go', screen: 'topic' })
   }
 
-  return (
-    <div className="grid items-center gap-12 lg:grid-cols-[1.1fr_1fr]">
-      <div>
-        <Eyebrow>Learn by teaching</Eyebrow>
-        <h1 className="mt-3 font-display text-5xl leading-[1.02] tracking-tight text-balance sm:text-6xl lg:text-[4.25rem]">
-          Every AI tutor teaches you.
-          <br />
-          <span className="italic text-accent">Pip learns from you.</span>
-        </h1>
-        <p className="mt-5 max-w-lg text-lg text-ink-2">
-          Pip is a small AI student that lives in your browser. Teach Pip a topic. If Pip fails the exam, your
-          explanation had a gap. Fix the lesson and teach again until Pip passes.
-        </p>
-
-        <ol className="mt-8 grid max-w-lg gap-3 text-sm sm:grid-cols-3">
-          {['Pick a topic Pip knows nothing about', 'Write a lesson in your own words', 'Pip takes the exam. You fix the gaps.'].map(
-            (t, i) => (
-              <li key={t} className="rounded-xl border border-cloud/20 bg-sky p-3">
-                <span className="font-display text-2xl text-accent">{i + 1}</span>
-                <p className="mt-1 text-ink-2">{t}</p>
-              </li>
-            ),
-          )}
-        </ol>
-      </div>
-
-      <div className="flex flex-col items-center gap-6">
-        <div className="relative">
-          <div className="absolute -inset-6 -z-10 rounded-full bg-sky blur-2xl" />
-          <div className="dotgrid absolute -inset-10 -z-10 rounded-full opacity-70 [mask-image:radial-gradient(circle,black,transparent_70%)]" />
-          <Pip mood={awake ? 'happy' : s.nano === 'checking' ? 'thinking' : 'sleepy'} size={200} />
-        </div>
-
-        <Card className="w-full max-w-md p-5">
+  const card = (
+        <Card className="w-full bg-paper/90 p-5 shadow-[var(--shadow-lift)] backdrop-blur">
           {!isConfigured && (
             <div className="mb-4 flex gap-3 rounded-lg bg-bad-soft p-3 text-sm text-bad">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" />
@@ -144,10 +113,103 @@ export function Welcome() {
             </p>
           )}
         </Card>
-        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }} className="text-xs text-ink-3">
-          No sign up. You get a private anonymous account.
-        </motion.p>
+  )
+
+  return (
+    <div>
+      <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_1fr]">
+        <div>
+          <Sticker tone="lime" tilt={-3}>
+            <Sparkles className="size-3.5" /> Learn by teaching
+          </Sticker>
+          <h1 className="mt-5 font-display text-5xl leading-[0.98] font-extrabold tracking-tight text-balance sm:text-6xl lg:text-[4.6rem]">
+            Every AI tutor teaches you.{' '}
+            <span className="text-accent">Pip learns</span> <span className="mark">from you.</span>
+          </h1>
+          <p className="mt-6 max-w-lg text-lg text-ink-2">
+            Pip is a small AI student that lives in your browser. Teach Pip a topic. If Pip fails the exam, your
+            explanation had a gap. Fix the lesson and teach again until Pip passes.
+          </p>
+          <div className="mt-8 max-w-md">{card}</div>
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }} className="mt-3 text-xs text-ink-3">
+            No sign up. You get a private anonymous account.
+          </motion.p>
+        </div>
+
+        <div className="relative isolate mx-auto flex min-h-[340px] w-full max-w-[520px] items-center justify-center sm:min-h-[460px]">
+          <div className="absolute inset-[8%] -z-10 rounded-full bg-accent-soft blur-2xl" />
+          <div className="dotgrid absolute inset-0 -z-10 opacity-70 [mask-image:radial-gradient(circle,black,transparent_68%)]" />
+          <Pip mood={awake ? 'happy' : s.nano === 'checking' ? 'thinking' : 'idle'} size={typeof window === 'undefined' ? 360 : Math.min(360, window.innerWidth - 40)} />
+
+          <Sticker tone="green" tilt={-8} delay={0.2} className="absolute top-[8%] left-[2%]">
+            <Cpu className="size-3.5" /> On device
+          </Sticker>
+          <Sticker tone="pink" tilt={7} delay={0.35} className="absolute top-[42%] left-[-2%] hidden sm:inline-flex">
+            Hi, I'm Pip!
+          </Sticker>
+          <Sticker tone="pink" tilt={-5} delay={0.5} className="absolute right-[0%] bottom-[16%]">
+            Teach me
+          </Sticker>
+
+          <div className="absolute top-[4%] right-[-2%] hidden max-w-[11rem] text-sm sm:block">
+            <Scribble kind="curl" className="-ml-14 w-20 text-accent" />
+            <p className="text-ink-2">
+              <b className="text-accent">Gemini Nano</b> runs Pip inside Chrome. Private and free.
+            </p>
+          </div>
+          <div className="absolute bottom-[2%] left-[2%] hidden max-w-[10rem] text-xs sm:block">
+            <p className="text-ink-2">
+              Click Pip. <span className="text-pink">Pip likes that.</span>
+            </p>
+            <Scribble kind="curl" className="ml-16 w-16 rotate-[-20deg] text-pink" delay={0.8} />
+          </div>
+        </div>
       </div>
+
+      <HowItWorks />
     </div>
   )
 }
+
+function HowItWorks() {
+  const steps = [
+    ['Pick a topic', 'Pip is tested first, so the exam only asks what Pip does not know.'],
+    ['Teach in your words', 'Type, speak, or snap your notes. Pip raises a hand when lost.'],
+    ['Pip takes the exam', 'Wrong answers point at the gaps in your lesson. Fix and retry.'],
+  ]
+  return (
+    <section className="mt-16 sm:mt-20">
+      <div className="flex items-end justify-between gap-4">
+        <h2 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
+          How it <span className="text-accent">works</span>
+        </h2>
+        <span className="font-mono text-[11px] tracking-[0.14em] text-ink-3 uppercase">3 steps, one loop</span>
+      </div>
+      <ol className="mt-6 grid gap-4 sm:grid-cols-3">
+        {steps.map(([title, body], i) => (
+          <motion.li
+            key={title}
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: i * 0.08 }}
+            whileHover={{ y: -4, rotate: i === 1 ? 0.6 : -0.6 }}
+            className="relative overflow-hidden rounded-[var(--radius-card)] border border-line bg-paper p-5 shadow-[var(--shadow-card)]"
+          >
+            <div className={`absolute -top-8 -right-8 size-24 rounded-full opacity-70 ${['bg-lime', 'bg-pink-soft', 'bg-accent-soft'][i]}`} />
+            <div className="relative flex items-center justify-between font-mono text-[11px] tracking-[0.12em] text-ink-3 uppercase">
+              <span>Step</span>
+              <span>
+                No. {String(i + 1).padStart(2, '0')} / 03
+              </span>
+            </div>
+            <p className="relative mt-3 font-display text-6xl leading-none font-extrabold text-accent">{String(i + 1).padStart(2, '0')}</p>
+            <p className="relative mt-4 text-lg font-semibold">{title}</p>
+            <p className="relative mt-1 text-sm text-ink-2">{body}</p>
+          </motion.li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+

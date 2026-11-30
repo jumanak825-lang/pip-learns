@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: 'Fraunces', ui-serif, Georgia, serif;
+  --font-display: 'Bricolage Grotesque', 'Geist', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, Menlo, monospace;
 
@@ -26,55 +26,64 @@
   --color-accent-deep: var(--accent-deep);
   --color-pip: var(--pip);
   --color-pip-2: var(--pip-2);
+  --color-pink: var(--pink);
+  --color-pink-soft: var(--pink-soft);
+  --color-lime: var(--lime);
 
-  --radius-card: 14px;
-  --shadow-card: 0 1px 0 var(--line), 0 1px 2px rgb(0 0 0 / 0.04);
-  --shadow-lift: 0 1px 0 var(--line), 0 12px 32px -12px rgb(0 0 0 / 0.18);
+  --radius-card: 22px;
+  --shadow-card: 0 1px 0 var(--line), 0 10px 30px -18px rgb(20 60 35 / 0.25);
+  --shadow-lift: 0 1px 0 var(--line), 0 22px 44px -20px rgb(20 60 35 / 0.35);
 }
 
 :root {
-  /* Butter yellow, baby blue, burgundy */
-  --paper: #fffbea;
-  --paper-2: #fbf0c9;
-  --ink: #2b1419;
-  --ink-2: #5f444a;
-  --ink-3: #8f7a7d;
-  --line: #eadfb8;
-  --accent: #7d1d34;
-  --accent-deep: #4f1020;
-  --accent-ink: #fff7e1;
-  --accent-soft: #f6dfe4;
-  --good: #2e7d5b;
-  --good-soft: #dcefe3;
-  --bad: #b3261e;
-  --bad-soft: #fbe1dc;
-  --device: #2e7d5b;
-  --cloud: #2f6fa8;
-  --sky: #d3e9f9;
+  /* Fresh green, sticker pink, lime highlight, on white paper */
+  --paper: #fbfcf8;
+  --paper-2: #f0f4ec;
+  --ink: #18211b;
+  --ink-2: #4a564d;
+  --ink-3: #85918a;
+  --line: #e0e7dc;
+  --accent: #13994b;
+  --accent-deep: #0b6e34;
+  --accent-ink: #ffffff;
+  --accent-soft: #dcf4e4;
+  --good: #13994b;
+  --good-soft: #dcf4e4;
+  --bad: #d92d4f;
+  --bad-soft: #ffe3e9;
+  --device: #13994b;
+  --cloud: #2f6fd0;
+  --sky: #e6effc;
   --pip: #ffd95e;
   --pip-2: #e8b33a;
+  --pink: #ff4f8b;
+  --pink-soft: #ffe1ec;
+  --lime: #c9f26b;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --paper: #1a1214;
-    --paper-2: #241a1c;
-    --ink: #fbf1d6;
-    --ink-2: #d4c4a8;
-    --ink-3: #9a8b7a;
-    --line: #3a2a2d;
-    --accent: #c4526b;
-    --accent-deep: #6e1f31;
-    --accent-ink: #fff4f0;
-    --accent-soft: #3d1a23;
-    --good: #6fcf97;
-    --good-soft: #173024;
-    --bad: #ff8a7a;
-    --bad-soft: #3a1c18;
-    --device: #6fcf97;
-    --cloud: #9fd0f5;
-    --sky: #1c2a37;
+    --paper: #101612;
+    --paper-2: #18211b;
+    --ink: #eef5ef;
+    --ink-2: #b9c7bd;
+    --ink-3: #7f8f85;
+    --line: #26332b;
+    --accent: #2fc46c;
+    --accent-deep: #17803f;
+    --accent-ink: #06210f;
+    --accent-soft: #143222;
+    --good: #4fd889;
+    --good-soft: #143222;
+    --bad: #ff7d96;
+    --bad-soft: #3a1820;
+    --device: #4fd889;
+    --cloud: #8fb8ff;
+    --sky: #172338;
+    --pink: #ff6f9f;
+    --pink-soft: #3a1a27;
+    --lime: #b6e35a;
     color-scheme: dark;
   }
 }
@@ -86,7 +95,11 @@ body,
 }
 
 body {
-  background: var(--paper);
+  background-color: var(--paper);
+  /* Crumpled paper: soft lighting over noise, drawn by the browser (no image file). */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.006' numOctaves='5' seed='7'/%3E%3CfeDiffuseLighting lighting-color='%23fff' surfaceScale='2.2'%3E%3CfeDistantLight azimuth='45' elevation='58'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)' opacity='0.3'/%3E%3C/svg%3E");
+  background-size: 600px 600px;
+  background-blend-mode: multiply;
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -104,6 +117,41 @@ body {
 .dotgrid {
   background-image: radial-gradient(var(--line) 1px, transparent 1px);
   background-size: 18px 18px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) body {
+    background-image: none;
+  }
+}
+
+/* Headings use a bold grotesque; accent words go green instead of italic. */
+.font-display {
+  font-optical-sizing: auto;
+  letter-spacing: -0.02em;
+}
+.font-display .italic,
+.font-display.italic {
+  font-style: normal;
+}
+
+/* Tilted sticker tag */
+.sticker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 10px;
+  padding: 0.4rem 0.8rem;
+  font-weight: 700;
+  font-size: 0.85rem;
+  line-height: 1;
+  box-shadow: 0 8px 18px -8px rgb(0 0 0 / 0.35);
+}
+
+/* Lime highlighter behind a word */
+.mark {
+  background: linear-gradient(transparent 58%, var(--lime) 58%, var(--lime) 92%, transparent 92%);
+  padding: 0 0.1em;
 }
 
 ::selection {
