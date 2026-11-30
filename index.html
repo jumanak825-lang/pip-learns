@@ -30,8 +30,10 @@
         window.addEventListener(
           'error',
           function (e) {
+            // Only Pip's own code and styles (not analytics or other third-party scripts).
             var t = e.target
-            if (t && (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && t.rel === 'stylesheet'))) retry()
+            var url = t && (t.src || t.href)
+            if (url && url.indexOf(location.origin + '/assets/') === 0 && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) retry()
           },
           true,
         )
