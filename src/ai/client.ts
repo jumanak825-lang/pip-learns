@@ -12,6 +12,7 @@ import {
   type ToolConfig,
 } from 'firebase/ai'
 import type { ZodType } from 'zod'
+import { toast } from 'sonner'
 import { ensureSignedIn, fb, reportError, track, traced } from '../firebase'
 import { recordCall, type Source, type Stage } from '../lib/telemetry'
 import { cooldownLeft, setCooldown } from '../lib/cooldown'
@@ -263,6 +264,14 @@ export async function runModel<T>(
   const fail = (e: unknown): PipAIError => {
     const f = toFriendly(e)
     reportError(f, { stage, mode: spec.mode, model: spec.cloudModel, friendly: f.friendly })
+    // App Check refused this browser: the SDK blocks it until the page reloads, so say so and keep the
+    // message on screen with a Reload button (one at a time) instead of a toast that fades.
+    if (/app.?check/i.test(String((e as Error)?.message ?? e)))
+      toast.error('The security check did not pass in this tab. Reload the page to try again.', {
+        id: 'app-check',
+        duration: Infinity,
+        action: { label: 'Reload', onClick: () => location.reload() },
+      })
     return f
   }
   const run = async () => {
