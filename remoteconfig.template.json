@@ -1,0 +1,394 @@
+{
+  "parameters": {
+    "cloud_model_exam": {
+      "defaultValue": {
+        "value": "gemini-3.5-flash-lite"
+      },
+      "valueType": "STRING"
+    },
+    "cloud_model_hint": {
+      "defaultValue": {
+        "value": "gemini-3.5-flash-lite"
+      },
+      "valueType": "STRING"
+    },
+    "cloud_model_standin": {
+      "defaultValue": {
+        "value": "gemini-3.5-flash-lite"
+      },
+      "valueType": "STRING"
+    },
+    "exam_style": {
+      "defaultValue": {
+        "value": "standard"
+      },
+      "valueType": "STRING"
+    },
+    "probe_style": {
+      "defaultValue": {
+        "value": "persona"
+      },
+      "valueType": "STRING"
+    },
+    "samples_per_question": {
+      "defaultValue": {
+        "value": "3"
+      },
+      "valueType": "NUMBER"
+    },
+    "device_timeout_ms": {
+      "defaultValue": {
+        "value": "45000"
+      },
+      "valueType": "NUMBER"
+    },
+    "questions_per_exam": {
+      "defaultValue": {
+        "value": "12"
+      },
+      "valueType": "NUMBER"
+    },
+    "stream_reason": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "questions_to_build": {
+      "defaultValue": {
+        "value": "30"
+      },
+      "valueType": "NUMBER"
+    },
+    "ignorance_threshold": {
+      "defaultValue": {
+        "value": "2"
+      },
+      "valueType": "NUMBER"
+    },
+    "thinking_budget_exam": {
+      "defaultValue": {
+        "value": "2048"
+      },
+      "valueType": "NUMBER"
+    },
+    "thinking_budget_hint": {
+      "defaultValue": {
+        "value": "512"
+      },
+      "valueType": "NUMBER"
+    },
+    "raise_hand_debounce_ms": {
+      "defaultValue": {
+        "value": "2000"
+      },
+      "valueType": "NUMBER"
+    },
+    "raise_hand_cloud_debounce_ms": {
+      "defaultValue": {
+        "value": "10000"
+      },
+      "valueType": "NUMBER"
+    },
+    "cloud_rpm": {
+      "defaultValue": {
+        "value": "14"
+      },
+      "valueType": "NUMBER"
+    },
+    "standin_samples": {
+      "defaultValue": {
+        "value": "1"
+      },
+      "valueType": "NUMBER"
+    },
+    "voice": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "photo_notes": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "raise_hand": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "minimum_version": {
+      "defaultValue": {
+        "value": "0.1.0"
+      },
+      "valueType": "STRING"
+    },
+    "tutor_tools": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "verify_numeric_keys": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "syllabus_link": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "pdf_packs": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "notes_packs": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "search_grounding": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "wiki_facts": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "pip_speaks": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "speak_each_answer": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "cloud_model_tts": {
+      "defaultValue": {
+        "value": "gemini-2.5-flash-preview-tts"
+      },
+      "valueType": "STRING"
+    },
+    "tts_voice": {
+      "defaultValue": {
+        "value": "Puck"
+      },
+      "valueType": "STRING"
+    },
+    "hint_style": {
+      "defaultValue": {
+        "value": "socratic"
+      },
+      "valueType": "STRING"
+    },
+    "live_teachoff": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "pip_head": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "pip_sketch": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "pip_forgets": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "hall_of_lessons": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "viva": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "live_relay_url": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    },
+    "cloud_model_live": {
+      "defaultValue": {
+        "value": "gemini-3.1-flash-live-preview"
+      },
+      "valueType": "STRING"
+    },
+    "live_voice": {
+      "defaultValue": {
+        "value": "Charon"
+      },
+      "valueType": "STRING"
+    },
+    "server_stats": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "class_report": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "functions_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "server_url": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    },
+    "similar_lessons": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "push_reminders": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "vapid_key": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    },
+    "save_uploads": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "prompt_persona": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    },
+    "prompt_build_exam": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    },
+    "prompt_hint": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    },
+    "prompt_photo_notes": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    },
+    "prompt_tutor_tools": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    },
+    "prompt_verify_keys": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    },
+    "prompt_source_rules": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    },
+    "prompt_class_report": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    },
+    "prompt_tts": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    },
+    "prompt_pip_head": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    },
+    "prompt_pip_sketch": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    },
+    "prompt_moderation": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    },
+    "prompt_viva_questions": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    },
+    "prompt_viva_judge": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    },
+    "prompt_live_viva": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "valueType": "STRING"
+    }
+  }
+}

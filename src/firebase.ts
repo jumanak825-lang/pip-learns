@@ -97,8 +97,12 @@ export function fb(): Services {
   const auth = getAuth(app)
   // AI Logic after Auth: the AI service picks up Auth when it is created, and only then sends the
   // user's ID token. AI Logic's authenticated-users mode rejects calls without it (401).
-  // Limited-use App Check tokens give replay protection.
-  const ai = getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true })
+  // AI Logic uses the standard (cached, about 1 h) App Check token. A pre-test makes dozens of calls in
+  // seconds; a limited-use token per call means a reCAPTCHA check per call, which reCAPTCHA scores as a
+  // bot, and one refusal makes the SDK block App Check for 24 hours. Limited-use tokens (replay
+  // protection) stay on the rare calls: the Live relay and the server (lib/liveRelay.ts, lib/server.ts).
+  // Set VITE_AI_LIMITED_USE=1 at build time to use them for AI Logic too.
+  const ai = getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: import.meta.env.VITE_AI_LIMITED_USE === '1' })
   const db = initializeFirestore(app, {
     localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
   })
