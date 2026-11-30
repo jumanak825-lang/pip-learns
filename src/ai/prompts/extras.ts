@@ -313,7 +313,7 @@ Run the viva out loud:
   condition changes). Wait for each answer.
 - After each answer, call recordAnswer exactly once for that question (a pause mid-answer is not a new
   answer; wait until the student has finished). Its "question" is the question you just asked, word for word
-  in short form. Judge the answer against that question only: "solid" if it answers it correctly, "partial" or
+  in short form. Judge the answer against that question only: "solid" if it answers it correctly, "partly" or
   "missing" otherwise. If the student answered a different question, judge it as not answering yours.
   Your spoken feedback must match the verdict: never start with "Yes" or praise for a "missing" answer.
   Then give one or two sentences of warm, direct feedback that use the correct ideas from the lesson.
