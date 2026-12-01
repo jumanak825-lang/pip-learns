@@ -8,7 +8,42 @@ had a gap. Fix the lesson and teach again until Pip passes.
 
 Built for the #BuildHybridAI 2026 hackathon with **Firebase AI Logic hybrid inference**.
 
-**Try it:** https://pip-hackathon.web.app (Chrome 139+ on desktop; see "On-device model" below)
+**Try it:** https://pip-hackathon.web.app (Chrome 139+ on desktop; see "Run it locally" below for the on-device model)
+
+## Demo video
+
+[![Pip demo video (2:37)](docs/screens/thumbnail.png)](https://www.youtube.com/watch?v=0wcvz9Ybdik)
+
+**Watch on YouTube:** https://www.youtube.com/watch?v=0wcvz9Ybdik (2:37, English subtitles)
+
+The video was recorded on a machine without Gemini Nano, so Pip runs as the labeled cloud stand-in. On a
+machine with Nano the same loop runs the pre-test and the exam on the device.
+
+| Time | What you see |
+| --- | --- |
+| [0:00](https://www.youtube.com/watch?v=0wcvz9Ybdik&t=0s) | Home screen and the 3D Pip |
+| [0:10](https://www.youtube.com/watch?v=0wcvz9Ybdik&t=10s) | Nano check: on device, or the labeled cloud stand-in |
+| [0:22](https://www.youtube.com/watch?v=0wcvz9Ybdik&t=22s) | Pick a pack; the pre-test (ignorance probe) keeps only questions Pip gets wrong |
+| [0:40](https://www.youtube.com/watch?v=0wcvz9Ybdik&t=40s) | Teach with a photo of handwritten notes (image input) |
+| [0:53](https://www.youtube.com/watch?v=0wcvz9Ybdik&t=53s) | Exam: Pip quotes the lesson as its reason and fails on the wrong idea |
+| [1:11](https://www.youtube.com/watch?v=0wcvz9Ybdik&t=71s) | Tutor hint and the marked lesson line (function calling) |
+| [1:26](https://www.youtube.com/watch?v=0wcvz9Ybdik&t=86s) | Fix the lesson, re-teach, the score climbs |
+| [1:42](https://www.youtube.com/watch?v=0wcvz9Ybdik&t=102s) | Live viva with the Professor (Gemini Live API) |
+| [1:57](https://www.youtube.com/watch?v=0wcvz9Ybdik&t=117s) | Offline: the app still opens |
+| [2:11](https://www.youtube.com/watch?v=0wcvz9Ybdik&t=131s) | Under the hood: on-device vs cloud calls per job |
+| [2:24](https://www.youtube.com/watch?v=0wcvz9Ybdik&t=144s) | Teachers: class pack and misconception totals |
+
+<details>
+<summary>Screenshots</summary>
+
+| | |
+| --- | --- |
+| ![Home](docs/screens/1-home.png) | ![Pre-test](docs/screens/2-pretest.png) |
+| ![Photo of notes](docs/screens/3-photo-notes.png) | ![Exam](docs/screens/4-exam.png) |
+| ![Tutor hint](docs/screens/5-feedback-hint.png) | ![Re-teach score](docs/screens/6-reteach-score.png) |
+| ![Live viva](docs/screens/7-live-viva.png) | ![Under the hood](docs/screens/8-under-the-hood.png) |
+
+</details>
 
 ## Why hybrid is the product
 
@@ -135,6 +170,8 @@ console prints. Never add localhost to the reCAPTCHA allowed domains.
 
 ## How to test it
 
+No login needed: Pip signs you in anonymously. The steps follow the [demo video](https://www.youtube.com/watch?v=0wcvz9Ybdik).
+
 1. Open the app, click **Download Pip** (or continue with the cloud stand-in).
 2. Pick **Our class float lab** and read the class notes. Pip takes the pre-test and gets most questions wrong.
 3. Teach a short lesson that is wrong on purpose, for example "The clay boat floats because flat clay is lighter." Give Pip the exam.
@@ -145,6 +182,9 @@ console prints. Never add localhost to the reCAPTCHA allowed domains.
 7. Teachers: click **Teachers**, create a class, start a **Live Teach-off**, and join the code from another
    browser profile. **Group lessons** shows students' explanations grouped by meaning.
 8. After Pip passes, try the **viva**. Click Pip on the home screen: the 3D Pip follows your mouse.
+
+If a message says the security check did not pass, reload the page once. The first server call can take
+about 50 seconds while the free server wakes up.
 
 **Chrome extension (optional):** load `extension/` as an unpacked extension (`chrome://extensions`,
 Developer mode, Load unpacked). Highlight text on any page, right click, **Add to Pip's lesson**.
