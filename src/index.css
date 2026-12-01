@@ -172,3 +172,9 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* A screen fading out (AnimatePresence popLayout) sits on top of the next one for a moment.
+   It must not catch clicks meant for the new screen. */
+[data-motion-pop-id] {
+  pointer-events: none;
+}
