@@ -92,8 +92,11 @@ export default function App() {
         )}
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
-        <AnimatePresence mode="wait">
+      <main className="relative mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
+        {/* popLayout, not wait: the next screen mounts at once and starts its work (exam, hint). With "wait" it
+            mounted only after the exit animation, and animations pause in a background tab, so switching tabs
+            right after "Give Pip the exam" left the exam unstarted until the user came back. */}
+        <AnimatePresence mode="popLayout" initial={false}>
           <motion.div
             key={s.screen}
             initial={{ opacity: 0, y: 8 }}
