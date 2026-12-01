@@ -124,8 +124,10 @@ export function fb(): Services {
 
   // Crashlytics for web (public preview): uncaught errors are captured automatically; handled
   // failures go through reportError(). Breadcrumbs add recent fetches and clicks to each report.
+  // It needs the Blaze plan: on the free plan every report is refused (403) and fills the console with
+  // errors, so it only starts when VITE_CRASHLYTICS=1. Errors always reach the free stand-in below.
   let crash: Crashlytics | null = null
-  try {
+  if (import.meta.env.VITE_CRASHLYTICS === '1') try {
     crash = getCrashlytics(app, {
       appVersion: APP_VERSION,
       features: [breadcrumbs()],

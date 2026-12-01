@@ -129,7 +129,7 @@ presence). Students appear under generated nicknames.
 | Google Analytics | `pip_call`, `teach_attempt`, `score_up`, `hint_shown`, `tutor_marked`, `teachoff_*` |
 | A/B Testing | `hint_style` (Socratic question vs worked example), goal event `score_up` |
 | Performance Monitoring | Custom traces `pip_exam_on_device`, `exam_build_cloud`, `hint_cloud` and more |
-| Crashlytics (web, preview) | Wired in, needs the Blaze plan. On the free plan every error goes to Analytics `app_error` and a write-only Firestore `errors/` log, shown in Under the hood |
+| Crashlytics (web, preview) | Wired in, needs the Blaze plan; turn it on with `VITE_CRASHLYTICS=1`. On the free plan every error goes to Analytics `app_error` and a write-only Firestore `errors/` log, shown in Under the hood |
 | Cloud Messaging | "Pip forgets" web push reminders, opt in; shown by our service worker |
 | Firestore vector search | `findNearest` groups students' lessons by meaning for teachers (no lesson text shown) |
 | Hosting | HTTPS URL, installable PWA, offline app shell via a service worker |
