@@ -46,8 +46,30 @@ export function useVoiceOn(): boolean {
 // ---------- Gemini TTS ----------
 
 /** After a failure (quota, offline), use the browser voice for a while. */
-let geminiOffUntil = 0
+const OFF_KEY = 'pip.voice.geminiOffUntil'
 const GEMINI_BACKOFF_MS = 5 * 60_000
+/** The free TTS quota is daily: once it is used up, do not ask again for hours (each ask is a 429 in the console). */
+const QUOTA_BACKOFF_MS = 6 * 60 * 60_000
+let geminiOffUntil = readOffUntil()
+
+function readOffUntil(): number {
+  try {
+    return Number(localStorage.getItem(OFF_KEY)) || 0
+  } catch {
+    return 0
+  }
+}
+
+function pauseGemini(err: unknown): void {
+  const quota = /429|quota|RESOURCE_EXHAUSTED/i.test(String(err))
+  geminiOffUntil = Date.now() + (quota ? QUOTA_BACKOFF_MS : GEMINI_BACKOFF_MS)
+  if (!quota) return
+  try {
+    localStorage.setItem(OFF_KEY, String(geminiOffUntil))
+  } catch {
+    // remembered for this session only
+  }
+}
 /** Same line, same audio: "You did not teach me this." is only fetched once. */
 const clips = new Map<string, Promise<Float32Array>>()
 let ctx: AudioContext | null = null
@@ -171,7 +193,7 @@ function speakGemini(text: string, my: number): void {
     },
     (err) => {
       console.warn('[pip] Gemini voice unavailable, using the browser voice', String(err))
-      geminiOffUntil = Date.now() + GEMINI_BACKOFF_MS
+      pauseGemini(err)
       if (my === turn && on) {
         lastVoice = 'browser'
         browserSay(text)
